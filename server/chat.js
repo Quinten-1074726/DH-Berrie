@@ -1,9 +1,9 @@
 // Gedeelde logica voor /api/chat: gebruikt door api/chat.js (Vercel) en door de middleware in vite.config.js (lokaal).
 // Sleutels komen uit `env` (process.env op Vercel, .env lokaal) en gaan nooit naar de browser.
+// Volgorde: Gemini Flash Lite -> Gemma (zelfde Google-sleutel) -> Groq.
 
 const MAX_SYSTEM = 12000; // de system prompt is nu ongeveer 7.500 tekens
 const MAX_USER = 16000;   // kennisbank-items + gesprek + opdracht; de vraag zelf is in de browser al begrensd op 600
-const TIMEOUT_MS = 15000;
 
 // Eenvoudige limiet per IP, in het geheugen (op Vercel per draaiende instantie; genoeg voor een demo).
 const LIMIT = { perMinuut: 15, perDag: 300 };
@@ -19,30 +19,65 @@ function teVaak(ip) {
   return false;
 }
 
-async function vraagModel({ url, key, model, extra }, system, user) {
+async function post(url, headers, body, timeoutMs) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const r = await fetch(url, {
-      method: 'POST',
-      signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-        response_format: { type: 'json_object' },
-        temperature: 0.4,
-        ...extra,
-      }),
-    });
+    const r = await fetch(url, { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    const data = await r.json();
-    const text = data?.choices?.[0]?.message?.content;
-    if (typeof text !== 'string' || !text.trim()) throw new Error('leeg antwoord');
-    return text;
+    return await r.json();
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Google AI Studio (Gemini en Gemma): generateContent met system instruction en JSON-output.
+async function viaGoogle(p, system, user) {
+  const data = await post(
+    `https://generativelanguage.googleapis.com/v1beta/models/${p.model}:generateContent`,
+    { 'x-goog-api-key': p.key },
+    {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: {
+        temperature: 0.4,
+        responseMimeType: 'application/json',
+        thinkingConfig: { thinkingLevel: 'minimal' }, // zo min mogelijk "nadenken": sneller en minder tokens
+      },
+    },
+    p.timeout,
+  );
+  // Gemma geeft ook denk-stappen terug (thought: true); die horen niet in het antwoord.
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  return parts.filter(x => !x.thought && typeof x.text === 'string').map(x => x.text).join('');
+}
+
+// Groq: OpenAI-compatibele chat completions.
+async function viaGroq(p, system, user) {
+  const data = await post(
+    'https://api.groq.com/openai/v1/chat/completions',
+    { Authorization: `Bearer ${p.key}` },
+    {
+      model: p.model,
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+      response_format: { type: 'json_object' },
+      temperature: 0.4,
+      reasoning_effort: 'low', // gpt-oss denkt eerst na; 'low' houdt het snel
+    },
+    p.timeout,
+  );
+  return data?.choices?.[0]?.message?.content || '';
+}
+
+function providers(env) {
+  const lijst = [];
+  if (env.GEMINI_API_KEY) {
+    lijst.push({ name: 'gemini', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', timeout: 15000 });
+    lijst.push({ name: 'gemma', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMMA_MODEL || 'gemma-4-31b-it', timeout: 20000 });
+  }
+  if (env.GROQ_API_KEY)
+    lijst.push({ name: 'groq', call: viaGroq, key: env.GROQ_API_KEY, model: env.GROQ_MODEL || 'openai/gpt-oss-120b', timeout: 15000 });
+  return lijst;
 }
 
 // Geeft { status, body } terug; de aanroeper zet dat om in een HTTP-antwoord.
@@ -55,34 +90,24 @@ export async function handleChat(input, ip, env) {
   if (teVaak(ip || 'onbekend'))
     return { status: 429, body: { error: 'rate_limited' } };
 
-  const providers = [];
-  if (env.MISTRAL_API_KEY) providers.push({
-    name: 'mistral',
-    url: 'https://api.mistral.ai/v1/chat/completions',
-    key: env.MISTRAL_API_KEY,
-    model: env.MISTRAL_MODEL || 'mistral-small-latest',
-  });
-  if (env.GROQ_API_KEY) providers.push({
-    name: 'groq',
-    url: 'https://api.groq.com/openai/v1/chat/completions',
-    key: env.GROQ_API_KEY,
-    model: env.GROQ_MODEL || 'openai/gpt-oss-120b',
-    extra: { reasoning_effort: 'low' }, // gpt-oss denkt eerst na; 'low' houdt het snel
-  });
-  if (!providers.length) {
-    console.warn('[chat] geen MISTRAL_API_KEY of GROQ_API_KEY ingesteld');
+  const lijst = providers(env);
+  if (!lijst.length) {
+    console.warn('[chat] geen GEMINI_API_KEY of GROQ_API_KEY ingesteld');
     return { status: 503, body: { error: 'unavailable' } };
   }
 
-  // Eerst Mistral; bij een fout, timeout of 429 de volgende (Groq).
+  // Op volgorde proberen; bij een fout, timeout, 429 of 503 de volgende.
   let laatsteFout = '';
-  for (const p of providers) {
+  for (const p of lijst) {
+    const t = Date.now();
     try {
-      const text = await vraagModel(p, system, user);
+      const text = await p.call(p, system, user);
+      if (!text.trim()) throw new Error('leeg antwoord');
+      console.info(`[chat] ${p.name} antwoordde in ${Date.now() - t} ms`);
       return { status: 200, body: { text, provider: p.name } };
     } catch (e) {
       laatsteFout = e.name === 'AbortError' ? 'timeout' : e.message;
-      console.warn(`[chat] ${p.name} mislukt:`, laatsteFout);
+      console.warn(`[chat] ${p.name} mislukt na ${Date.now() - t} ms:`, laatsteFout);
     }
   }
   // Zat ook de laatste aan zijn limiet, zeg dat dan, zodat Berrie "probeer het over een minuutje" kan zeggen.

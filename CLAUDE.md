@@ -6,7 +6,7 @@ Lees dit bestand helemaal voordat je iets bouwt.
 
 - Communiceer met Quinten in het **Nederlands**. De inhoud van Berrie is ook Nederlands (Berrie antwoordt in een andere taal als de gebruiker die gebruikt).
 - Werk in **kleine stappen**: één stap uit het stappenplan per keer. Leg daarna kort uit wat er veranderd is en hoe Quinten het bekijkt (`npm run dev`, welke URL, wat hij moet proberen). Wacht op zijn akkoord voor de volgende stap.
-- Quinten kent React, Tailwind, Node/Express, Vite en Vercel (van zijn portfolio). **Nieuw voor hem** zijn three.js, Vercel-serverfuncties (`api/`), Vite-middleware en de API's van Mistral, Groq en Azure Speech: leg die concepten kort uit als ze voor het eerst opduiken.
+- Quinten kent React, Tailwind, Node/Express, Vite en Vercel (van zijn portfolio). **Nieuw voor hem** zijn three.js, Vercel-serverfuncties (`api/`), Vite-middleware en de API's van Google AI Studio (Gemini/Gemma), Groq en Azure Speech: leg die concepten kort uit als ze voor het eerst opduiken.
 - Schrijf in **JavaScript**, niet in TypeScript.
 - **Verzin geen inhoud.** Feiten over ’t Zoet komen alleen uit `data/kennisbank.json`. Ontbreekt er iets, zet dan een duidelijke `TODO:` en meld het aan Quinten.
 - **Eenvoud boven spektakel.** De simpelste oplossing die werkt; geen nieuwe libraries zonder overleg.
@@ -25,7 +25,7 @@ Er bestaat al een **volledig werkend prototype**: `referentie/berrie-artifact.ht
 - **Vite, vanilla JavaScript.** Geen React, geen herschrijving naar React Three Fiber. De pagina blijft dichtbij het origineel; dat is het snelst en het veiligst voor de deadline.
 - **three.js r128 via de bestaande CDN-scripttags** (cdnjs en jsdelivr, zie bovenaan de scripts in het referentiebestand). Niet upgraden: de FBX-loader, de overlays en de animatiecode zijn op r128 afgestemd.
 - **Hosting: Vercel (Hobby).** Serverfuncties in de map `api/` in de root (Node-runtime, gewone `fetch`).
-- **Taalmodel:** Mistral (gratis Experiment-plan) als hoofdmodel, Groq als reserve.
+- **Taalmodel:** Gemini Flash Lite (Google AI Studio, gratis) als hoofdmodel, Gemma als eerste reserve (zelfde sleutel), Groq als laatste reserve. Zie Besluiten.
 - **Stem:** Azure Speech (gratis F0) als hoofdstem, de browserstem (`speechSynthesis`) als reserve.
 - **Spraakherkenning:** Web Speech API (`SpeechRecognition`) in de browser.
 
@@ -55,8 +55,10 @@ Werk op de branch `dev`. Commit na elke stap die werkt, met een korte Nederlands
 ### Stap 2 – Taalmodel via `/api/chat`
 - Schrijf de logica als losse functie (bijv. `server/chat.js`) en roep die aan vanuit `api/chat.js` (Vercel) én vanuit een kleine Vite-middleware in `vite.config.js`, zodat `/api/chat` lokaal werkt met `npm run dev` zonder Vercel CLI. Lees de sleutels lokaal uit `.env` (bijv. met `loadEnv` van Vite in de config).
 - Request van de browser: `{ system, user }` (de system prompt en de rest van de prompt die `reply()` nu bouwt). Response: `{ text, provider }`.
-- Eerst Mistral: `POST https://api.mistral.ai/v1/chat/completions`, header `Authorization: Bearer ${MISTRAL_API_KEY}`, model uit `MISTRAL_MODEL` (standaard `mistral-small-latest`), `response_format: { type: "json_object" }`, `temperature` rond 0.4, timeout ongeveer 15 seconden.
-- Bij een fout, timeout of 429: Groq, `POST https://api.groq.com/openai/v1/chat/completions` met `Authorization: Bearer ${GROQ_API_KEY}`, model uit `GROQ_MODEL` (standaard `openai/gpt-oss-120b`), ook met `response_format: { type: "json_object" }`.
+- _Gewijzigd op 2026-12-08 (zie Besluiten): Mistral is vervangen door Gemini en Gemma._
+- Eerst Gemini: `POST https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, header `x-goog-api-key: ${GEMINI_API_KEY}`, model uit `GEMINI_MODEL` (standaard `gemini-3.5-flash-lite`), `systemInstruction`, `responseMimeType: "application/json"`, `thinkingConfig: { thinkingLevel: "minimal" }`, `temperature` 0.4, timeout 15 seconden.
+- Dan Gemma, zelfde aanroep en sleutel, model uit `GEMMA_MODEL` (standaard `gemma-4-31b-it`), timeout 20 seconden. Gemma geeft denk-stappen terug (`thought: true`): die worden overgeslagen.
+- Bij een fout, timeout, 429 of 503 telkens de volgende; als laatste Groq, `POST https://api.groq.com/openai/v1/chat/completions` met `Authorization: Bearer ${GROQ_API_KEY}`, model uit `GROQ_MODEL` (standaard `openai/gpt-oss-120b`), ook met `response_format: { type: "json_object" }`.
 - Beveiliging: sleutels alleen op de server, nooit met een `VITE_`-prefix en nooit in de browsercode. Weiger requests waarvan de gebruikersvraag langer is dan ongeveer 600 tekens. Een eenvoudige limiet per IP in het geheugen is genoeg.
 - Vervang in de browser `askModel()` door een `fetch('/api/chat', ...)`. De rest van `reply()` (JSON parsen, `bronnen` filteren op opgehaalde ids, foutmeldingen) blijft gelijk. Pas de foutmelding aan: "Sta toe dat deze pagina Claude iets mag vragen" klopt niet meer.
 
@@ -75,8 +77,8 @@ Werk op de branch `dev`. Commit na elke stap die werkt, met een korte Nederlands
 
 ### Stap 5 – Transparantie bijwerken
 Werk het "Over Berrie"-paneel bij zodat het klopt:
-- Antwoorden komen van een taalmodel van Mistral, met Groq als reserve. Stem van Azure Speech, of de stem van de browser.
-- Op het gratis plan van Mistral kan wat je typt gebruikt worden om modellen te verbeteren: typ geen persoonsgegevens.
+- Antwoorden komen van een taalmodel van Google (Gemini, met Gemma als reserve) of Groq. Stem van Azure Speech, of de stem van de browser.
+- Op het gratis plan van Google kan wat je typt gebruikt worden om modellen te verbeteren: typ geen persoonsgegevens.
 - De website zelf slaat geen gesprekken op.
 Laat de rest van het paneel (wat werkt, wat niet, kennisbanklijst) staan.
 
@@ -108,6 +110,9 @@ _(Hier noteren wat onderweg besloten wordt, met datum.)_
 
 - **Overzetten, niet herbouwen** (2026-12-08): het prototype wordt overgezet naar Vite + vanilla JS met three.js r128 van de CDN. React en React Three Fiber zijn uitgesteld tot na de demo.
 - **Geen Convai** (2026-12-08): het gratis plan heeft 100 interacties per maand, te weinig voor bouwen, testen en de demo. Het eigen brein (system prompt + kennisbank + bronvermelding) blijft.
-- **Taalmodel** (2026-12-08): Mistral (gratis Experiment-plan) als hoofdmodel, Groq (`openai/gpt-oss-120b`) als reserve. Gemini valt af door de lage gratis limiet.
+- **Taalmodel** (2026-12-08): Mistral (gratis Experiment-plan) als hoofdmodel, Groq (`openai/gpt-oss-120b`) als reserve. Gemini valt af door de lage gratis limiet. _(Vervangen, zie hieronder.)_
 - **Stem** (2026-12-08): Azure Speech F0 (`nl-NL-FennaNeural`) als hoofdstem, browserstem als reserve. ElevenLabs valt af (gratis ongeveer 10 minuten per maand). De Azure-resource staat niet in West Europe, omdat Azure for Students die regio niet toestaat.
 - **Branches** (2026-12-08): bouwen op `dev`; `main` is de demoversie en wordt alleen door Quinten bijgewerkt.
+- **Taalmodel gewijzigd** (2026-12-08): Mistral valt af, want gratis API-gebruik vereist nu pay-as-you-go (de API gaf 402). Nieuwe volgorde voor `/api/chat`: 1. Gemini 3.5 Flash Lite (`gemini-3.5-flash-lite`, free tier 15 RPM, 500 per dag), 2. Gemma 4 31B (`gemma-4-31b-it`, zelfde sleutel, 14.400 per dag, 16K tokens per minuut), 3. Groq. Model-ID's opgevraagd met de ListModels-API. Beide Google-modellen ondersteunen een system instruction en JSON-output.
+- **Gemma is traag** (2026-12-08): in tests 22 tot 47 seconden per antwoord of een 503 ("high demand"). Daarom per model een eigen timeout: Gemini 15 s, Gemma 20 s, Groq 15 s. Groq heeft op het gratis plan 8.000 tokens per minuut, genoeg voor ongeveer 2 vragen per minuut.
+- **Opdracht per vraag** (2026-12-08): in `reply()` staat nu een regel over de taal (antwoord in de taal van de vraag) en, als er items met status onzekerheid zijn opgehaald, een waarschuwing om die niet als feit te brengen. System prompt en kennisbank zijn niet veranderd.

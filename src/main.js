@@ -216,7 +216,7 @@ function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=t
   if(a.tagName==="A"){a.href=it.bronlink;a.target="_blank";a.rel="noopener";}
   const b=document.createElement("b");b.textContent=STATUS[it.status]||it.status;b.className="st st-"+(STATUS[it.status]||"x");
   a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));el.appendChild(a);});}
-// Taalmodel via onze eigen server (/api/chat): Mistral, met Groq als reserve. De sleutels staan alleen op de server.
+// Taalmodel via onze eigen server (/api/chat): Gemini, dan Gemma, dan Groq. De sleutels staan alleen op de server.
 async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system,user})});}catch(e){throw{code:"offline"};}
  let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider);return d.text||"";}
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
@@ -227,12 +227,15 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
  const sceneOn=[0,1,2].find(i=>$("bg"+i).classList.contains("on"));
  const items=retrieve(text+" "+lastUser,SC[sceneOn]);lastUser=text;
  const kennis=items.map(i=>"["+i.id+"] "+i.onderwerp+" (status: "+i.status+"; bron: "+i.bronorganisatie+", "+i.brontitel+", "+i.publicatiedatum+"; gebied: "+i.gebied+")\n"+i.tekst).join("\n\n");
+ const onzeker=items.filter(i=>i.status==="onzekerheid");
  try{if(text.length>600)throw{code:"too_long"};const txt=await askModel(SYSTEM,"KENNISBANK-ITEMS VOOR DEZE VRAAG (alleen dit mag je als feitelijke basis gebruiken; gecontroleerd op "+KB[0].gecontroleerd+"):\n"+kennis+
   "\n\nGESPREK TOT NU TOE (alleen deze sessie):\n"+history.slice(-12).join("\n")+
   "\n\nOPDRACHT: antwoord als Berrie op de laatste regel van de gebruiker. Geef ALLEEN JSON zonder uitleg of backticks, in deze vorm: {\"taal\":\"nl\",\"delen\":[{\"tekst\":\"...\",\"mood\":\"happy|excited|surprised|sad|think|wink\",\"scene\":\"verleden|heden|toekomst\",\"gebaar\":\"zwaai|wijs|schouders|blij|knik|geen\"}],\"bronnen\":[\"id\"]}. "+
   "Wees kort: meestal 1 deel, hooguit 2, samen 1 tot 3 korte zinnen en maximaal ongeveer 50 woorden (alleen bij een uitdrukkelijke vraag om meer uitleg hooguit 5 zinnen). Geen inleiding, geen herhaling van de vraag, geen samenvatting, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
   "Gebaar: zwaai bij begroeten of afscheid, wijs als je naar een plek in het gebied verwijst, schouders als iets onbekend of nog niet besloten is, blij bij goed nieuws, knik bij instemmen, anders geen. "+
-  "Zet in bronnen de id's van de kennisbank-items waarop je feitelijke uitspraken rusten; laat bronnen leeg als je geen feiten noemt. taal is de taalcode van je antwoord.");
+  "Zet in bronnen de id's van de kennisbank-items waarop je feitelijke uitspraken rusten; laat bronnen leeg als je geen feiten noemt. taal is de taalcode van je antwoord. "+
+  "Taal: antwoord in de taal waarin de laatste vraag van de gebruiker gesteld is (een Engelse vraag krijgt een Engels antwoord met taal \"en\", een Duitse vraag een Duits antwoord met \"de\"); is de vraag Nederlands of onduidelijk, antwoord dan in het Nederlands."+
+  (onzeker.length?" Let op: "+onzeker.map(i=>"["+i.id+"]").join(", ")+" "+(onzeker.length>1?"hebben":"heeft")+" status onzekerheid. Noem je daar iets uit, presenteer het dan niet als feit maar zeg in één korte zin dat het nog niet zeker is, en zet die id in bronnen.":""));
   const m=txt.match(/\{[\s\S]*\}/);try{out=m?JSON.parse(m[0]):null;}catch(e2){out=null;}if(!out)out={delen:[{tekst:txt.trim()||"Daar moest ik even over nadenken. Vraag je het nog een keer?",mood:"think"}]};}
  catch(e){out={delen:[{tekst:e&&e.code==="rate_limited"?"Ik krijg nu veel vragen tegelijk. Probeer het over een minuutje nog eens.":e&&e.code==="too_long"?"Dat is een lange vraag. Kun je hem wat korter stellen?":"Ik kan nu even niet antwoorden. Probeer het over een momentje opnieuw.",mood:"sad",gebaar:"schouders"}],bronnen:[]};}
  let parts=(out.delen||[]).filter(x=>x&&typeof x.tekst==="string"&&x.tekst.trim());parts=parts.slice(0,3);if(!parts.length)parts=[{tekst:"Dat weet ik even niet. Vraag je het nog een keer?",mood:"think",gebaar:"schouders"}];
