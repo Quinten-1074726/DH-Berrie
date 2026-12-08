@@ -140,7 +140,7 @@ const ptr={x:0,y:0};addEventListener("pointermove",e=>{ptr.x=Math.max(-1,Math.mi
 function setMood(m){mood=LID[m]!==undefined?m:"happy";moodT=performance.now();if(m==="wink")wink=performance.now();}
 function setScene(n){if(n==null||isNaN(n))return;[0,1,2].forEach(i=>$("bg"+i).classList.toggle("on",i===n));document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.s===n)));}
 function setStatus(t,live){$("status").textContent=t;$("dot").classList.toggle("live",!!live);}
-function updateBase(){try{updateCtl();}catch(e){}setBase(busy?"think":talking?((mood==="excited"||mood==="happy")?"talk2":"talk"):"idle");}
+function updateBase(){try{updateCtl();}catch(e){}setBase(busy||wachtStem?"think":talking?((mood==="excited"||mood==="happy")?"talk2":"talk"):"idle");}
 
 // ===== Render-lus =====
 let last=performance.now(),offX=0,yaw=0;
@@ -172,6 +172,11 @@ function buildTL(text){const tl=[];let t=0,prev=" ";
   else if(c===" "){o=.04;d=30;}else if(",;:".includes(c)){o=0;d=150;}else if(".!?".includes(c)){o=0;d=300;}else if(!/[a-zëï]/.test(c)){o=0;d=0;}
   tl.push({ci,t,d,o,w});t+=d;prev=c;}return{tl,total:t};}
 let curTTS=null,bVoices=[],tok=0,voiceKey=null;
+// Tekst pas tonen als de stem begint: tot dan "Even denken…" en de nadenk-animatie.
+// opStart draait bij de eerste startTL (audio of browserstem begint); naLog zet het antwoord in het transcript.
+let wachtStem=false,opStart=null,naLog=null,wachtTekst="";
+function flushLog(){if(naLog){const f=naLog;naLog=null;f();}}
+function stopWachten(){wachtStem=false;opStart=null;flushLog();}
 // Azure-stemmen bovenaan het stemmenmenu (de server accepteert alleen deze); standaard Fenna. De keuze wordt onthouden.
 const AZURE=[{stem:"nl-NL-MaartenNeural",label:"Maarten (man)"},{stem:"nl-NL-FennaNeural",label:"Fenna (vrouw)"},{stem:"nl-NL-ColetteNeural",label:"Colette (vrouw)"}],DEFAULT_VOICE="a:nl-NL-FennaNeural";
 try{voiceKey=localStorage.getItem("zoet_stem");}catch(e){}
@@ -184,7 +189,7 @@ function voiceList(){const L=AZURE.map(x=>({key:"a:"+x.stem,type:"a",stem:x.stem
 function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x=>x.key===voiceKey)||L.find(x=>x.key===DEFAULT_VOICE)||L[0];}
 if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschanged=loadBrowserVoices;}
 const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
-function startTL(text,isTts){TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
+function startTL(text,isTts){if(opStart){const f=opStart;opStart=null;f();}wachtStem=false;TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
 function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus("Klaar",false);}
 function speakBrowser(text,my,done,taal){
  if(!("speechSynthesis"in window)){startTL(text,false);setTimeout(()=>{if(my===tok){stopTalk();done&&done();}},TL.total+300);return;}
@@ -212,6 +217,9 @@ function playAzure(url,text,my,done,fallback){stopAudio();const a=player;curAudi
  a.src=url;a.play().catch(()=>{if(!began)fin(false);});}
 // Speel een reeks delen af: tekst, stemming, decor en gebaar per deel
 function perform(parts){const my=++tok;let i=0;
+ // arm(k): toon deel k zodra de stem begint; lukt dat na 4 s niet (stem start niet), dan toch tonen
+ const arm=k=>{const f=()=>{if(my!==tok)return;if(k===0)flushLog();show(k);};opStart=f;
+  setTimeout(()=>{if(my===tok&&opStart===f){opStart=null;f();wachtStem=false;updateBase();if(!talking)setStatus("Klaar",false);}},4000);};
  const show=k=>{const x=parts[k];if(!x)return;$("capText").textContent=x.tekst;setMood(x.mood);
   const s=x.scene!=null?SC.indexOf(x.scene):-1;const changed=s>=0&&!$("bg"+s).classList.contains("on");if(s>=0)setScene(s);
   const gname=GESTURE[x.gebaar]||(changed?"point":(x.mood==="excited"&&Math.random()<.5?"happy":null));if(gname)gesture(gname);};
@@ -220,13 +228,13 @@ function perform(parts){const my=++tok;let i=0;
   const say=k=>clean(parts[k].tekst)||parts[k].tekst,get=k=>parts[k]?fetchTTS(say(k),parts[k].taal,cv.stem):Promise.resolve(null);
   let pending=get(0);
   const nextA=async()=>{if(my!==tok)return;if(i>=parts.length){curTTS=null;updateCtl();return;}
-   const k=i;show(k);const url=await pending;
+   const k=i;const url=await pending;
    if(my!==tok){if(url)URL.revokeObjectURL(url);return;}
    pending=get(k+1); // volgende deel alvast ophalen terwijl dit deel speelt
    const done=()=>{i++;nextA();},viaBrowser=()=>speakBrowser(say(k),my,done,parts[k].taal);
-   if(url)playAzure(url,say(k),my,done,viaBrowser);else viaBrowser();};
+   arm(k);if(url)playAzure(url,say(k),my,done,viaBrowser);else viaBrowser();};
   nextA();return;}
- const next=()=>{if(i>=parts.length||my!==tok)return;show(i);speakBrowser(clean(parts[i].tekst)||parts[i].tekst,my,()=>{i++;next();},parts[i].taal);};next();}
+ const next=()=>{if(i>=parts.length||my!==tok)return;arm(i);speakBrowser(clean(parts[i].tekst)||parts[i].tekst,my,()=>{i++;next();},parts[i].taal);};next();}
 
 // ===== Brein: centrale system prompt + kennisbank (uit data/systeemprompt.txt en data/kennisbank.json) =====
 const SYSTEM=systeemprompt.trim();
@@ -263,8 +271,8 @@ async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
  if(items&&items.length){const s=document.createElement("div");s.className="msrc";renderSources(s,items);d.appendChild(s);}m.appendChild(d);m.scrollTop=m.scrollHeight;}
 let lastUser="";
-async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;
- setMood("think");updateBase();setStatus("Denkt na",true);$("capText").textContent="…";renderSources($("sources"),[]);history.push("Gebruiker: "+text);addMsg("u",text);let out;
+async function reply(text){if(busy)return;stopWachten();busy=true;const myR=++tok;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;
+ setMood("think");updateBase();setStatus("Even denken…",true);$("capText").textContent="…";renderSources($("sources"),[]);history.push("Gebruiker: "+text);addMsg("u",text);let out;
  const sceneOn=[0,1,2].find(i=>$("bg"+i).classList.contains("on"));
  const items=retrieve(text+" "+lastUser,SC[sceneOn]);lastUser=text;
  const kennis=items.map(i=>"["+i.id+"] "+i.onderwerp+" (status: "+i.status+"; bron: "+i.bronorganisatie+", "+i.brontitel+", "+i.publicatiedatum+"; gebied: "+i.gebied+")\n"+i.tekst).join("\n\n");
@@ -287,18 +295,21 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
  let parts=(out.delen||[]).filter(x=>x&&typeof x.tekst==="string"&&x.tekst.trim());parts=parts.slice(0,3);if(!parts.length)parts=[{tekst:"Dat weet ik even niet. Vraag je het nog een keer?",mood:"think",gebaar:"schouders"}];
  const taal=typeof out.taal==="string"&&/^[a-z]{2}(-[A-Za-z]{2})?$/.test(out.taal)?out.taal:"nl";parts.forEach(p=>p.taal=taal);
  const src=sourceList(Array.isArray(out.bronnen)?out.bronnen.filter(id=>items.some(i=>i.id===id)):[]);
- const said=parts.map(x=>x.tekst).join(" ");history.push("Berrie: "+said);addMsg("a",said,src);renderSources($("sources"),src);busy=false;if(myR!==tok){$("capText").textContent=said;updateBase();setStatus("Gestopt",false);return;}perform(parts);}
+ const said=parts.map(x=>x.tekst).join(" ");history.push("Berrie: "+said);busy=false;
+ const log=()=>{addMsg("a",said,src);renderSources($("sources"),src);};
+ if(myR!==tok){log();$("capText").textContent=said;updateBase();setStatus("Gestopt",false);return;}
+ naLog=log;wachtTekst=said;wachtStem=true;updateBase();perform(parts);}
 
 // ===== Stop en pauze =====
 // pauzeren kan bij de Azure-stem (audio.pause) en bij de browserstem (speechSynthesis.pause)
 function canPause(){return !!curAudio||"speechSynthesis"in window;}
 function updateCtl(){const sb=$("stopBtn"),pb=$("pauseBtn");if(!sb)return;
- sb.hidden=!(talking||busy||curTTS||paused);
+ sb.hidden=!(talking||busy||wachtStem||curTTS||paused);
  pb.hidden=!((talking||paused)&&canPause());
  pb.querySelector("span").textContent=paused?"Verder":"Pauze";pb.setAttribute("aria-label",paused?"Ga verder":"Pauzeer");
  pb.querySelector("svg").innerHTML=paused?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';}
-function stopAll(){const wasBusy=busy;tok++;paused=false;stopAudio();try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}curTTS=null;talking=false;TL=null;
- if(wasBusy)$("capText").textContent="Oké, ik stop.";setMood("happy");updateBase();setStatus("Gestopt",false);}
+function stopAll(){const wasBusy=busy,wacht=wachtStem?wachtTekst:"";stopWachten();tok++;paused=false;stopAudio();try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}curTTS=null;talking=false;TL=null;
+ if(wacht)$("capText").textContent=wacht;else if(wasBusy)$("capText").textContent="Oké, ik stop.";setMood("happy");updateBase();setStatus("Gestopt",false);}
 function togglePause(){if(!canPause())return;
  if(!paused){if(!talking)return;if(curAudio)curAudio.pause();else try{speechSynthesis.pause();}catch(e){}paused=true;pauseAt=performance.now();setStatus("Gepauzeerd",false);}
  else{if(curAudio)curAudio.play().catch(()=>{});else try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
@@ -415,6 +426,8 @@ mic.onclick=()=>{if(micState==="verwerkt")return;
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
+// Serverfuncties opwarmen zodra de pagina laadt (een lichte GET, zonder externe API), zodat de eerste vraag niet extra traag is
+for(const p of["chat","tts","stt"])fetch("/api/"+p,{cache:"no-store"}).catch(()=>{});
 loadAll().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";
   setTimeout(()=>$("loader").classList.add("gone"),300);}) // even 100% laten zien, dan wegfaden naar het startscherm
  .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";

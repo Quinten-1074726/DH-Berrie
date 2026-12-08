@@ -23,6 +23,8 @@ function apiRoutes(env) {
             res.setHeader('Content-Type', 'application/json');
             res.end(JSON.stringify(body));
           };
+          // GET = opwarmen: direct antwoorden, zonder externe API
+          if (req.method === 'GET') return send(200, { ok: true });
           if (req.method !== 'POST') return send(405, { error: 'method_not_allowed' });
           // eerst alle stukjes verzamelen, dan pas als UTF-8 lezen (anders kan een ’ of é op een grens breken)
           const chunks = [];
