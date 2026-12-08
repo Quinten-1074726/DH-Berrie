@@ -1,0 +1,298 @@
+import './style.css';
+import systeemprompt from '../data/systeemprompt.txt?raw';
+import kennisbank from '../data/kennisbank.json';
+
+// ===== Inhoud: persona, kennis en begroeting =====
+const NAME="Berrie";
+const GREETING="Hoi! Ik ben Berrie, de digitale stem van ’t Zoet. Als AI neem ik je graag mee in mijn verleden, heden en toekomst. Ik ben ook benieuwd naar hoe jij mijn omgeving ziet. Waar ben je nieuwsgierig naar?";
+// ===== Bestanden: aardbei met skelet (idle) en losse animaties =====
+const ASSETS={idle:"/models/berrie_idle.fbx",wave:"/animations/wave.fbx",talk:"/animations/talk.fbx",talk2:"/animations/talk2.fbx",think:"/animations/think.fbx",point:"/animations/point.fbx",shrug:"/animations/shrug.fbx",happy:"/animations/happy.fbx",glb:"/models/aardbei.glb"};
+const FACE={"mouth": {"cx": 0, "cy": 1.075, "hw": 0.17, "hh": 0.1, "nx": 16, "ny": 8, "pts": [[-0.17, 1.175, 0.4138], [-0.1488, 1.175, 0.4175], [-0.1275, 1.175, 0.4232], [-0.1063, 1.175, 0.43], [-0.085, 1.175, 0.4399], [-0.0638, 1.175, 0.4497], [-0.0425, 1.175, 0.4594], [-0.0212, 1.175, 0.466], [0.0, 1.175, 0.4718], [0.0212, 1.175, 0.4667], [0.0425, 1.175, 0.4607], [0.0638, 1.175, 0.4511], [0.085, 1.175, 0.44], [0.1062, 1.175, 0.4297], [0.1275, 1.175, 0.4234], [0.1488, 1.175, 0.4188], [0.17, 1.175, 0.4143], [-0.17, 1.15, 0.4248], [-0.1488, 1.15, 0.4275], [-0.1275, 1.15, 0.4325], [-0.1063, 1.15, 0.4358], [-0.085, 1.15, 0.448], [-0.0638, 1.15, 0.4589], [-0.0425, 1.15, 0.4682], [-0.0212, 1.15, 0.4758], [0.0, 1.15, 0.4811], [0.0212, 1.15, 0.4758], [0.0425, 1.15, 0.4695], [0.0638, 1.15, 0.4589], [0.085, 1.15, 0.4476], [0.1062, 1.15, 0.4363], [0.1275, 1.15, 0.4306], [0.1488, 1.15, 0.4276], [0.17, 1.15, 0.4246], [-0.17, 1.125, 0.4295], [-0.1488, 1.125, 0.4314], [-0.1275, 1.125, 0.4341], [-0.1063, 1.125, 0.4365], [-0.085, 1.125, 0.4373], [-0.0638, 1.125, 0.454], [-0.0425, 1.125, 0.4626], [-0.0212, 1.125, 0.469], [0.0, 1.125, 0.4728], [0.0212, 1.125, 0.4696], [0.0425, 1.125, 0.464], [0.0638, 1.125, 0.4546], [0.085, 1.125, 0.4394], [0.1062, 1.125, 0.4368], [0.1275, 1.125, 0.4338], [0.1488, 1.125, 0.431], [0.17, 1.125, 0.428], [-0.17, 1.1, 0.4299], [-0.1488, 1.1, 0.4325], [-0.1275, 1.1, 0.4354], [-0.1063, 1.1, 0.4378], [-0.085, 1.1, 0.4403], [-0.0638, 1.1, 0.4398], [-0.0425, 1.1, 0.4474], [-0.0212, 1.1, 0.4509], [0.0, 1.1, 0.4543], [0.0212, 1.1, 0.4515], [0.0425, 1.1, 0.4487], [0.0638, 1.1, 0.4398], [0.085, 1.1, 0.4413], [0.1062, 1.1, 0.4383], [0.1275, 1.1, 0.4349], [0.1488, 1.1, 0.4315], [0.17, 1.1, 0.4284], [-0.17, 1.075, 0.4265], [-0.1488, 1.075, 0.4296], [-0.1275, 1.075, 0.4337], [-0.1063, 1.075, 0.4375], [-0.085, 1.075, 0.4403], [-0.0638, 1.075, 0.4423], [-0.0425, 1.075, 0.4437], [-0.0212, 1.075, 0.444], [0.0, 1.075, 0.445], [0.0212, 1.075, 0.4449], [0.0425, 1.075, 0.4448], [0.0638, 1.075, 0.4433], [0.085, 1.075, 0.4404], [0.1062, 1.075, 0.437], [0.1275, 1.075, 0.4335], [0.1488, 1.075, 0.4295], [0.17, 1.075, 0.4264], [-0.17, 1.05, 0.4225], [-0.1488, 1.05, 0.4268], [-0.1275, 1.05, 0.4309], [-0.1063, 1.05, 0.435], [-0.085, 1.05, 0.439], [-0.0638, 1.05, 0.4422], [-0.0425, 1.05, 0.4431], [-0.0212, 1.05, 0.4439], [0.0, 1.05, 0.4443], [0.0212, 1.05, 0.4437], [0.0425, 1.05, 0.4431], [0.0638, 1.05, 0.4423], [0.085, 1.05, 0.4391], [0.1062, 1.05, 0.4355], [0.1275, 1.05, 0.4317], [0.1488, 1.05, 0.4275], [0.17, 1.05, 0.4239], [-0.17, 1.025, 0.42], [-0.1488, 1.025, 0.4261], [-0.1275, 1.025, 0.4275], [-0.1063, 1.025, 0.4319], [-0.085, 1.025, 0.4364], [-0.0638, 1.025, 0.4394], [-0.0425, 1.025, 0.4399], [-0.0212, 1.025, 0.4404], [0.0, 1.025, 0.441], [0.0212, 1.025, 0.441], [0.0425, 1.025, 0.4406], [0.0638, 1.025, 0.4399], [0.085, 1.025, 0.4365], [0.1062, 1.025, 0.4327], [0.1275, 1.025, 0.428], [0.1488, 1.025, 0.4232], [0.17, 1.025, 0.4191], [-0.17, 1.0, 0.4139], [-0.1488, 1.0, 0.4188], [-0.1275, 1.0, 0.4231], [-0.1063, 1.0, 0.4274], [-0.085, 1.0, 0.4319], [-0.0638, 1.0, 0.4353], [-0.0425, 1.0, 0.4358], [-0.0212, 1.0, 0.4363], [0.0, 1.0, 0.4369], [0.0212, 1.0, 0.4375], [0.0425, 1.0, 0.4368], [0.0638, 1.0, 0.4353], [0.085, 1.0, 0.432], [0.1062, 1.0, 0.4276], [0.1275, 1.0, 0.4231], [0.1488, 1.0, 0.4184], [0.17, 1.0, 0.4133], [-0.17, 0.975, 0.4072], [-0.1488, 0.975, 0.4122], [-0.1275, 0.975, 0.417], [-0.1063, 0.975, 0.4217], [-0.085, 0.975, 0.4267], [-0.0638, 0.975, 0.4311], [-0.0425, 0.975, 0.431], [-0.0212, 0.975, 0.431], [0.0, 0.975, 0.4353], [0.0212, 0.975, 0.4317], [0.0425, 0.975, 0.4313], [0.0638, 0.975, 0.4307], [0.085, 0.975, 0.4271], [0.1062, 0.975, 0.4221], [0.1275, 0.975, 0.4171], [0.1488, 0.975, 0.4122], [0.17, 0.975, 0.4066]]}, "eyeL": {"cx": -0.211, "cy": 1.289, "hw": 0.16, "hh": 0.14, "nx": 12, "ny": 12, "pts": [[-0.371, 1.429, 0.3495], [-0.3443, 1.429, 0.364], [-0.3177, 1.429, 0.3754], [-0.291, 1.429, 0.3785], [-0.2643, 1.429, 0.3884], [-0.2377, 1.429, 0.4017], [-0.211, 1.429, 0.4149], [-0.1843, 1.429, 0.4274], [-0.1577, 1.429, 0.4383], [-0.131, 1.429, 0.4486], [-0.1043, 1.429, 0.4559], [-0.0777, 1.429, 0.4624], [-0.051, 1.429, 0.4663], [-0.371, 1.4057, 0.3515], [-0.3443, 1.4057, 0.3647], [-0.3177, 1.4057, 0.3754], [-0.291, 1.4057, 0.3822], [-0.2643, 1.4057, 0.3925], [-0.2377, 1.4057, 0.4069], [-0.211, 1.4057, 0.4193], [-0.1843, 1.4057, 0.4294], [-0.1577, 1.4057, 0.4404], [-0.131, 1.4057, 0.4501], [-0.1043, 1.4057, 0.457], [-0.0777, 1.4057, 0.4642], [-0.051, 1.4057, 0.4695], [-0.371, 1.3823, 0.351], [-0.3443, 1.3823, 0.3644], [-0.3177, 1.3823, 0.3743], [-0.291, 1.3823, 0.3824], [-0.2643, 1.3823, 0.3969], [-0.2377, 1.3823, 0.4043], [-0.211, 1.3823, 0.4083], [-0.1843, 1.3823, 0.4225], [-0.1577, 1.3823, 0.4362], [-0.131, 1.3823, 0.4435], [-0.1043, 1.3823, 0.4506], [-0.0777, 1.3823, 0.4594], [-0.051, 1.3823, 0.4676], [-0.371, 1.359, 0.3517], [-0.3443, 1.359, 0.3639], [-0.3177, 1.359, 0.373], [-0.291, 1.359, 0.3826], [-0.2643, 1.359, 0.3915], [-0.2377, 1.359, 0.4086], [-0.211, 1.359, 0.4], [-0.1843, 1.359, 0.4015], [-0.1577, 1.359, 0.4178], [-0.131, 1.359, 0.437], [-0.1043, 1.359, 0.4446], [-0.0777, 1.359, 0.4545], [-0.051, 1.359, 0.4646], [-0.371, 1.3357, 0.3513], [-0.3443, 1.3357, 0.3619], [-0.3177, 1.3357, 0.3706], [-0.291, 1.3357, 0.374], [-0.2643, 1.3357, 0.3979], [-0.2377, 1.3357, 0.4124], [-0.211, 1.3357, 0.4192], [-0.1843, 1.3357, 0.4223], [-0.1577, 1.3357, 0.4238], [-0.131, 1.3357, 0.4191], [-0.1043, 1.3357, 0.4397], [-0.0777, 1.3357, 0.4498], [-0.051, 1.3357, 0.46], [-0.371, 1.3123, 0.3501], [-0.3443, 1.3123, 0.3592], [-0.3177, 1.3123, 0.3642], [-0.291, 1.3123, 0.381], [-0.2643, 1.3123, 0.4015], [-0.2377, 1.3123, 0.4155], [-0.211, 1.3123, 0.426], [-0.1843, 1.3123, 0.4276], [-0.1577, 1.3123, 0.4275], [-0.131, 1.3123, 0.4236], [-0.1043, 1.3123, 0.4173], [-0.0777, 1.3123, 0.4452], [-0.051, 1.3123, 0.4554], [-0.371, 1.289, 0.3474], [-0.3443, 1.289, 0.3564], [-0.3177, 1.289, 0.3562], [-0.291, 1.289, 0.3832], [-0.2643, 1.289, 0.4026], [-0.2377, 1.289, 0.4157], [-0.211, 1.289, 0.4277], [-0.1843, 1.289, 0.4301], [-0.1577, 1.289, 0.4294], [-0.131, 1.289, 0.4266], [-0.1043, 1.289, 0.4184], [-0.0777, 1.289, 0.44], [-0.051, 1.289, 0.4506], [-0.371, 1.2657, 0.3448], [-0.3443, 1.2657, 0.3536], [-0.3177, 1.2657, 0.3506], [-0.291, 1.2657, 0.3798], [-0.2643, 1.2657, 0.3988], [-0.2377, 1.2657, 0.4141], [-0.211, 1.2657, 0.4262], [-0.1843, 1.2657, 0.4296], [-0.1577, 1.2657, 0.4291], [-0.131, 1.2657, 0.4263], [-0.1043, 1.2657, 0.4177], [-0.0777, 1.2657, 0.4342], [-0.051, 1.2657, 0.4459], [-0.371, 1.2423, 0.3422], [-0.3443, 1.2423, 0.3507], [-0.3177, 1.2423, 0.3461], [-0.291, 1.2423, 0.3712], [-0.2643, 1.2423, 0.3914], [-0.2377, 1.2423, 0.4058], [-0.211, 1.2423, 0.4198], [-0.1843, 1.2423, 0.4239], [-0.1577, 1.2423, 0.4255], [-0.131, 1.2423, 0.4212], [-0.1043, 1.2423, 0.4155], [-0.0777, 1.2423, 0.4319], [-0.051, 1.2423, 0.4426], [-0.371, 1.219, 0.339], [-0.3443, 1.219, 0.3473], [-0.3177, 1.219, 0.3497], [-0.291, 1.219, 0.357], [-0.2643, 1.219, 0.3791], [-0.2377, 1.219, 0.3925], [-0.211, 1.219, 0.405], [-0.1843, 1.219, 0.4137], [-0.1577, 1.219, 0.4149], [-0.131, 1.219, 0.4118], [-0.1043, 1.219, 0.4085], [-0.0777, 1.219, 0.4304], [-0.051, 1.219, 0.4417], [-0.371, 1.1957, 0.3357], [-0.3443, 1.1957, 0.346], [-0.3177, 1.1957, 0.3509], [-0.291, 1.1957, 0.3538], [-0.2643, 1.1957, 0.3641], [-0.2377, 1.1957, 0.3777], [-0.211, 1.1957, 0.3908], [-0.1843, 1.1957, 0.3989], [-0.1577, 1.1957, 0.402], [-0.131, 1.1957, 0.4026], [-0.1043, 1.1957, 0.4242], [-0.0777, 1.1957, 0.4363], [-0.051, 1.1957, 0.4483], [-0.371, 1.1723, 0.3338], [-0.3443, 1.1723, 0.3487], [-0.3177, 1.1723, 0.3724], [-0.291, 1.1723, 0.3892], [-0.2643, 1.1723, 0.3985], [-0.2377, 1.1723, 0.4022], [-0.211, 1.1723, 0.4076], [-0.1843, 1.1723, 0.4123], [-0.1577, 1.1723, 0.4167], [-0.131, 1.1723, 0.4232], [-0.1043, 1.1723, 0.4316], [-0.0777, 1.1723, 0.4438], [-0.051, 1.1723, 0.4567], [-0.371, 1.149, 0.3364], [-0.3443, 1.149, 0.3703], [-0.3177, 1.149, 0.3958], [-0.291, 1.149, 0.4102], [-0.2643, 1.149, 0.4181], [-0.2377, 1.149, 0.4199], [-0.211, 1.149, 0.4191], [-0.1843, 1.149, 0.4232], [-0.1577, 1.149, 0.4272], [-0.131, 1.149, 0.4319], [-0.1043, 1.149, 0.436], [-0.0777, 1.149, 0.4522], [-0.051, 1.149, 0.4657]]}, "eyeR": {"cx": 0.217, "cy": 1.292, "hw": 0.16, "hh": 0.14, "nx": 12, "ny": 12, "pts": [[0.057, 1.432, 0.4654], [0.0837, 1.432, 0.4597], [0.1103, 1.432, 0.4533], [0.137, 1.432, 0.4456], [0.1637, 1.432, 0.4329], [0.1903, 1.432, 0.4189], [0.217, 1.432, 0.4067], [0.2437, 1.432, 0.3946], [0.2703, 1.432, 0.3836], [0.297, 1.432, 0.3747], [0.3237, 1.432, 0.3685], [0.3503, 1.432, 0.3578], [0.377, 1.432, 0.3337], [0.057, 1.4087, 0.4682], [0.0837, 1.4087, 0.4624], [0.1103, 1.4087, 0.4564], [0.137, 1.4087, 0.4491], [0.1637, 1.4087, 0.4364], [0.1903, 1.4087, 0.4258], [0.217, 1.4087, 0.4152], [0.2437, 1.4087, 0.4022], [0.2703, 1.4087, 0.3862], [0.297, 1.4087, 0.3738], [0.3237, 1.4087, 0.3666], [0.3503, 1.4087, 0.3565], [0.377, 1.4087, 0.3382], [0.057, 1.3853, 0.4659], [0.0837, 1.3853, 0.4574], [0.1103, 1.3853, 0.4498], [0.137, 1.3853, 0.4425], [0.1637, 1.3853, 0.4352], [0.1903, 1.3853, 0.4212], [0.217, 1.3853, 0.4118], [0.2437, 1.3853, 0.4078], [0.2703, 1.3853, 0.3919], [0.297, 1.3853, 0.3746], [0.3237, 1.3853, 0.3642], [0.3503, 1.3853, 0.3551], [0.377, 1.3853, 0.3425], [0.057, 1.362, 0.4622], [0.0837, 1.362, 0.4526], [0.1103, 1.362, 0.4427], [0.137, 1.362, 0.4321], [0.1637, 1.362, 0.4114], [0.1903, 1.362, 0.4135], [0.217, 1.362, 0.4116], [0.2437, 1.362, 0.4025], [0.2703, 1.362, 0.3864], [0.297, 1.362, 0.3759], [0.3237, 1.362, 0.3628], [0.3503, 1.362, 0.3539], [0.377, 1.362, 0.343], [0.057, 1.3387, 0.4586], [0.0837, 1.3387, 0.4481], [0.1103, 1.3387, 0.4372], [0.137, 1.3387, 0.4147], [0.1637, 1.3387, 0.4198], [0.1903, 1.3387, 0.4214], [0.217, 1.3387, 0.4198], [0.2437, 1.3387, 0.4121], [0.2703, 1.3387, 0.3948], [0.297, 1.3387, 0.3742], [0.3237, 1.3387, 0.3626], [0.3503, 1.3387, 0.3532], [0.377, 1.3387, 0.3432], [0.057, 1.3153, 0.4542], [0.0837, 1.3153, 0.4435], [0.1103, 1.3153, 0.4221], [0.137, 1.3153, 0.4205], [0.1637, 1.3153, 0.4256], [0.1903, 1.3153, 0.4268], [0.217, 1.3153, 0.4243], [0.2437, 1.3153, 0.4162], [0.2703, 1.3153, 0.402], [0.297, 1.3153, 0.3753], [0.3237, 1.3153, 0.3626], [0.3503, 1.3153, 0.3532], [0.377, 1.3153, 0.3437], [0.057, 1.292, 0.4488], [0.0837, 1.292, 0.4374], [0.1103, 1.292, 0.4173], [0.137, 1.292, 0.4247], [0.1637, 1.292, 0.4296], [0.1903, 1.292, 0.4301], [0.217, 1.292, 0.426], [0.2437, 1.292, 0.4179], [0.2703, 1.292, 0.4039], [0.297, 1.292, 0.3801], [0.3237, 1.292, 0.3611], [0.3503, 1.292, 0.3529], [0.377, 1.292, 0.3433], [0.057, 1.2687, 0.4438], [0.0837, 1.2687, 0.4331], [0.1103, 1.2687, 0.4201], [0.137, 1.2687, 0.4253], [0.1637, 1.2687, 0.4294], [0.1903, 1.2687, 0.4291], [0.217, 1.2687, 0.4236], [0.2437, 1.2687, 0.4148], [0.2703, 1.2687, 0.4008], [0.297, 1.2687, 0.3776], [0.3237, 1.2687, 0.3582], [0.3503, 1.2687, 0.3516], [0.377, 1.2687, 0.3419], [0.057, 1.2453, 0.4394], [0.0837, 1.2453, 0.4291], [0.1103, 1.2453, 0.4188], [0.137, 1.2453, 0.423], [0.1637, 1.2453, 0.4251], [0.1903, 1.2453, 0.4238], [0.217, 1.2453, 0.419], [0.2437, 1.2453, 0.4089], [0.2703, 1.2453, 0.3942], [0.297, 1.2453, 0.3703], [0.3237, 1.2453, 0.3565], [0.3503, 1.2453, 0.35], [0.377, 1.2453, 0.3402], [0.057, 1.222, 0.4393], [0.0837, 1.222, 0.4285], [0.1103, 1.222, 0.4136], [0.137, 1.222, 0.4165], [0.1637, 1.222, 0.4176], [0.1903, 1.222, 0.4157], [0.217, 1.222, 0.4091], [0.2437, 1.222, 0.3993], [0.2703, 1.222, 0.3828], [0.297, 1.222, 0.3586], [0.3237, 1.222, 0.3541], [0.3503, 1.222, 0.3483], [0.377, 1.222, 0.338], [0.057, 1.1987, 0.445], [0.0837, 1.1987, 0.4331], [0.1103, 1.1987, 0.4186], [0.137, 1.1987, 0.4077], [0.1637, 1.1987, 0.4063], [0.1903, 1.1987, 0.4028], [0.217, 1.1987, 0.3944], [0.2437, 1.1987, 0.3841], [0.2703, 1.1987, 0.3669], [0.297, 1.1987, 0.3577], [0.3237, 1.1987, 0.3536], [0.3503, 1.1987, 0.3461], [0.377, 1.1987, 0.3352], [0.057, 1.1753, 0.4534], [0.0837, 1.1753, 0.4407], [0.1103, 1.1753, 0.4277], [0.137, 1.1753, 0.4208], [0.1637, 1.1753, 0.415], [0.1903, 1.1753, 0.4091], [0.217, 1.1753, 0.4032], [0.2437, 1.1753, 0.3982], [0.2703, 1.1753, 0.3902], [0.297, 1.1753, 0.3767], [0.3237, 1.1753, 0.3608], [0.3503, 1.1753, 0.3474], [0.377, 1.1753, 0.3336], [0.057, 1.152, 0.4617], [0.0837, 1.152, 0.4483], [0.1103, 1.152, 0.4351], [0.137, 1.152, 0.429], [0.1637, 1.152, 0.4253], [0.1903, 1.152, 0.421], [0.217, 1.152, 0.4165], [0.2437, 1.152, 0.417], [0.2703, 1.152, 0.4107], [0.297, 1.152, 0.4004], [0.3237, 1.152, 0.3815], [0.3503, 1.152, 0.3585], [0.377, 1.152, 0.3315]]}, "smile": {"y0": 1.081, "dy": 0.056, "hw": 0.106}, "eyes": {"L": [-0.211, 1.289, 0.124, 0.107], "R": [0.217, 1.292, 0.124, 0.108]}, "skin": "#c6362c"}; // mond en ogen, gemeten aan het model (modelcoördinaten: hoogte 2, voorkant +z)
+const T=window.THREE,$=id=>document.getElementById(id);
+const SC=["verleden","heden","toekomst"];
+
+// ===== Renderer, licht en decor =====
+const renderer=new T.WebGLRenderer({canvas:$("c"),antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=T.sRGBEncoding;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(28,1,.1,60);
+{const es=new T.Scene(),c=document.createElement("canvas");c.width=64;c.height=256;const g=c.getContext("2d"),gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,"#fff6f2");gr.addColorStop(.55,"#ffd9df");gr.addColorStop(1,"#7a5a52");g.fillStyle=gr;g.fillRect(0,0,64,256);
+ const tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;es.add(new T.Mesh(new T.SphereGeometry(10,32,16),new T.MeshBasicMaterial({side:T.BackSide,map:tx})));
+ const box=(w,h,p,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(0xffffff).multiplyScalar(k),side:T.DoubleSide}));m.position.set(...p);m.lookAt(0,0,0);es.add(m);};
+ box(4,3,[4,6,6],2.4);box(2.5,6,[-7,2,-5],1.7);box(6,1.5,[-5,-1,6],.8);
+ const pm=new T.PMREMGenerator(renderer);scene.environment=pm.fromScene(es,.04).texture;pm.dispose();}
+scene.add(new T.HemisphereLight(0xfff6f2,0x8a5a5a,.55));
+const key=new T.DirectionalLight(0xfff8f0,1.25);key.position.set(2.5,4,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);
+Object.assign(key.shadow.camera,{left:-2.2,right:2.2,top:2.4,bottom:-2.2,near:1,far:15});key.shadow.bias=-.0006;key.shadow.normalBias=.02;scene.add(key);
+const rim=new T.DirectionalLight(0xffc0cc,1.0);rim.position.set(-4,2,-3);scene.add(rim);
+const rim2=new T.DirectionalLight(0xfff0e0,.5);rim2.position.set(4,1,-3);scene.add(rim2);
+const FOOT_Y=-1.5,HEIGHT=2.7;
+const pivot=new T.Group();scene.add(pivot);
+{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d"),rg=g.createRadialGradient(64,64,4,64,64,62);rg.addColorStop(0,"rgba(40,8,16,.5)");rg.addColorStop(1,"rgba(40,8,16,0)");g.fillStyle=rg;g.fillRect(0,0,128,128);
+ const sh=new T.Mesh(new T.PlaneGeometry(2.6,2.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=FOOT_Y+.005;pivot.add(sh);
+ const fl=new T.Mesh(new T.PlaneGeometry(8,8),new T.ShadowMaterial({opacity:.2}));fl.rotation.x=-Math.PI/2;fl.position.y=FOOT_Y;fl.receiveShadow=true;pivot.add(fl);}
+function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const d=Math.max(8.2,7.6/cam.aspect);cam.position.set(0,.1,d);cam.lookAt(0,-.4,0);}
+addEventListener("resize",fit);fit();
+
+// ===== Laden =====
+async function fetchBuf(url,onProg){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);
+ const total=+r.headers.get("content-length")||0;if(!r.body||!total||!onProg)return r.arrayBuffer();
+ const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onProg(got/total);}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length;}return out.buffer;}
+let model=null,body=null,mixer=null,ready=false,hipsLock=null;const actions={};
+const fbxLoader=new T.FBXLoader();
+function lockHips(clip){for(const tr of clip.tracks){if(/Hips\.position$/.test(tr.name)){const v=tr.values;if(!hipsLock)hipsLock=[v[0],v[2]];for(let i=0;i<v.length;i+=3){v[i]=hipsLock[0];v[i+2]=hipsLock[1];}}}return clip;}
+async function loadModel(){
+ const buf=await fetchBuf(ASSETS.idle,p=>{$("loadBar").style.width=Math.round(p*85)+"%";});
+ const fbx=fbxLoader.parse(buf,"");
+ let needTex=false;
+ fbx.traverse(o=>{if(o.isMesh){body=o;const old=Array.isArray(o.material)?o.material[0]:o.material,map=old&&old.map;if(map){map.encoding=T.sRGBEncoding;map.anisotropy=8;map.format=T.RGBFormat;}else needTex=true;
+  o.material=new T.MeshStandardMaterial({map:map||null,color:map?0xffffff:0xd8323f,skinning:!!o.isSkinnedMesh,roughness:.55,metalness:0,envMapIntensity:.55,side:T.DoubleSide});
+  o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+ // schalen: hoogte 2,7, voeten op de grond, gecentreerd
+ fbx.updateMatrixWorld(true);let box=new T.Box3().setFromObject(fbx);fbx.scale.multiplyScalar(HEIGHT/(box.max.y-box.min.y));fbx.updateMatrixWorld(true);
+ box=new T.Box3().setFromObject(fbx);fbx.position.x-=(box.min.x+box.max.x)/2;fbx.position.z-=(box.min.z+box.max.z)/2;fbx.position.y+=FOOT_Y-box.min.y;
+ pivot.add(fbx);model=fbx;fbx.updateMatrixWorld(true);
+ mixer=new T.AnimationMixer(fbx);mixer.addEventListener("finished",onFinished);
+ if(fbx.animations[0]){const c=lockHips(fbx.animations[0]);c.name="idle";actions.idle=mixer.clipAction(c);}
+ buildFace();
+ // kleuren controleren: laadt de textuur uit het FBX-bestand niet, dan die uit aardbei.glb
+ if(needTex)loadTexFallback();else setTimeout(()=>{const m=body&&body.material.map,im=m&&m.image;if(!im||!(im.naturalWidth||im.width))loadTexFallback();},2500);
+ if(actions.idle){cur=actions.idle;actions.idle.play();}
+ $("loadBar").style.width="100%";ready=true;
+}
+let texFallback=false;
+function loadTexFallback(){if(texFallback||!ASSETS.glb)return;texFallback=true;new T.GLTFLoader().load(ASSETS.glb,g=>{g.scene.traverse(o=>{if(o.isMesh&&o.material.map&&body){const m=o.material.map;m.encoding=T.sRGBEncoding;m.format=T.RGBFormat;m.flipY=true;m.needsUpdate=true;body.material.map=m;body.material.color.set(0xffffff);body.material.needsUpdate=true;}});});}
+async function loadClips(){for(const k of ["wave","talk","think","talk2","point","shrug","happy"]){if(!ASSETS[k])continue;
+ try{const g=fbxLoader.parse(await fetchBuf(ASSETS[k]),"");const c=g.animations[0];if(c){c.name=k;lockHips(c);actions[k]=mixer.clipAction(c);}}catch(e){console.warn("animatie",k,e);}}}
+
+// ===== Animaties: rustig wisselen tussen basis en gebaren =====
+let cur=null,base="idle",shot=null;
+function fadeTo(a,once){if(!a)return;if(cur===a&&!once)return;a.reset();a.setLoop(once?T.LoopOnce:T.LoopRepeat,Infinity);a.clampWhenFinished=!!once;a.setEffectiveWeight(1);a.fadeIn(.45).play();if(cur&&cur!==a)cur.fadeOut(.45);cur=a;}
+function setBase(n){if(!actions[n])n=(n==="talk2"&&actions.talk)?"talk":(actions[n]?n:"idle");if(n===base&&(cur===actions[n]||shot))return;base=n;if(!shot)fadeTo(actions[n]);}
+function gesture(n){const a=actions[n];if(!a)return;shot=a;fadeTo(a,true);}
+function onFinished(e){if(e.action!==shot)return;shot=null;const a=actions[base]||actions.idle;if(cur===a){a.reset();a.setLoop(T.LoopRepeat,Infinity);a.clampWhenFinished=false;a.play();}else fadeTo(a);}
+const GESTURE={zwaai:"wave",wijs:"point",schouders:"shrug",blij:"happy",knik:"think"};
+
+// ===== Gezicht: mond en oogleden die met het lijf mee vervormen =====
+let mouth=null,lids=[];
+function overlay(grid,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;
+ const{nx,ny,pts}=grid,pos=[],uv=[],idx=[];pts.forEach((p,i)=>{pos.push(...p);uv.push((i%(nx+1))/nx,1-Math.floor(i/(nx+1))/ny);});
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;idx.push(a,b,a+1,a+1,b,b+1);}
+ const geo=new T.BufferGeometry();geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+ return{c,g:c.getContext("2d"),tex,geo,grid};}
+function buildFace(){if(!body)return;
+ const isSk=!!body.isSkinnedMesh,P=body.geometry.attributes.position;body.geometry.computeBoundingBox();const bb=body.geometry.boundingBox;
+ const zUp=(bb.max.z-bb.min.z)>(bb.max.y-bb.min.y);const sc=(zUp?(bb.max.z-bb.min.z):(bb.max.y-bb.min.y))/2;
+ const toRaw=p=>zUp?[p[0]*sc,-p[2]*sc,p[1]*sc+bb.min.z]:[p[0]*sc,p[1]*sc+bb.min.y,p[2]*sc];
+ // kandidaat-vertices rond het gezicht
+ const cand=[];for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i);const up=zUp?(z-bb.min.z)/sc:(y-bb.min.y)/sc,front=zUp?-y/sc:z/sc;if(up>.85&&up<1.6&&front>.15)cand.push(i);}
+ const SI=isSk?body.geometry.attributes.skinIndex:null,SW=isSk?body.geometry.attributes.skinWeight:null;
+ function make(o,name){const raw=[],si=[],sw=[];for(let i=0;i<o.grid.pts.length;i++){const r=toRaw(o.grid.pts[i]);raw.push(...r);
+   if(isSk){let best=-1,bd=1e9;for(const k of cand){const dx=P.getX(k)-r[0],dy=P.getY(k)-r[1],dz=P.getZ(k)-r[2],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=k;}}
+    si.push(SI.getX(best),SI.getY(best),SI.getZ(best),SI.getW(best));sw.push(SW.getX(best),SW.getY(best),SW.getZ(best),SW.getW(best));}}
+  o.geo.setAttribute("position",new T.Float32BufferAttribute(raw,3));o.geo.computeVertexNormals();
+  if(isSk){o.geo.setAttribute("skinIndex",new T.Uint16BufferAttribute(si,4));o.geo.setAttribute("skinWeight",new T.Float32BufferAttribute(sw,4));}
+  const mat=new T.MeshStandardMaterial({map:o.tex,transparent:true,depthWrite:false,roughness:.5,metalness:0,envMapIntensity:.55,skinning:isSk,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4});
+  const m=isSk?new T.SkinnedMesh(o.geo,mat):new T.Mesh(o.geo,mat);m.name=name;m.frustumCulled=false;m.renderOrder=2;
+  m.position.copy(body.position);m.quaternion.copy(body.quaternion);m.scale.copy(body.scale);body.parent.add(m);
+  if(isSk)m.bind(body.skeleton,body.bindMatrix);o.mesh=m;return o;}
+ mouth=make(overlay(FACE.mouth,256,150),"mond");
+ lids=[make(overlay(FACE.eyeL,128,112),"ooglidL"),make(overlay(FACE.eyeR,128,112),"ooglidR")];
+ lids[0].eye=FACE.eyes.L;lids[1].eye=FACE.eyes.R;lids.forEach(l=>l.last=-1);mouth.last="";}
+// mond tekenen: open mondje onder de geschilderde glimlach
+function drawMouth(open,wid){const o=mouth,g=o.g,{cx,cy,hw:GW,hh:GH}=o.grid,W=o.c.width,H=o.c.height;g.clearRect(0,0,W,H);o.tex.needsUpdate=true;if(open<.03)return;
+ const S=FACE.smile,PX=x=>(x-(cx-GW))/(2*GW)*W,PY=y=>(cy+GH-y)/(2*GH)*H,sy=x=>S.y0+S.dy*Math.pow(x/S.hw,2);
+ const hw=S.hw*(.6+.32*Math.min(1.4,wid)*(.7+.3*open)),depth=.085*open,N=24;
+ const path=()=>{g.beginPath();for(let i=0;i<=N;i++){const x=-hw+2*hw*i/N;g[i?"lineTo":"moveTo"](PX(x),PY(sy(x)+.006));}for(let i=N;i>=0;i--){const x=-hw+2*hw*i/N;g.lineTo(PX(x),PY(sy(x)-depth*(1-Math.pow(x/hw,2))));}g.closePath();};
+ path();g.fillStyle="#3d0810";g.fill();g.save();path();g.clip();
+ g.fillStyle="#ff7088";g.beginPath();g.ellipse(PX(0),PY(sy(0)-depth*.95),PX(hw*.55)-PX(0),Math.max(2,PY(0)-PY(depth*.45)),0,0,7);g.fill();
+ if(open>.35){g.strokeStyle="#fff6f0";g.lineWidth=PY(0)-PY(.012);g.beginPath();for(let i=0;i<=N;i++){const x=-hw*.8+1.6*hw*i/N;g[i?"lineTo":"moveTo"](PX(x),PY(sy(x)+.003));}g.stroke();}
+ g.restore();path();g.strokeStyle="#5a0a16";g.lineWidth=3;g.stroke();}
+// ooglid tekenen: huidkleurig lid dat van boven over het oog zakt
+function drawLid(o,amt){const g=o.g,{cx,cy,hw:GW,hh:GH}=o.grid,W=o.c.width,H=o.c.height,[ex,ey,rx,ry]=o.eye;g.clearRect(0,0,W,H);o.tex.needsUpdate=true;if(amt<.02)return;
+ const PX=x=>(x-(cx-GW))/(2*GW)*W,PY=y=>(cy+GH-y)/(2*GH)*H,X=PX(ex),Y=PY(ey),RX=PX(ex+rx*1.1)-X,RY=PY(ey-ry*1.14)-Y;
+ const edge=Y-RY+2*RY*Math.min(1,amt);
+ g.save();g.beginPath();g.ellipse(X,Y,RX,RY,0,0,7);g.clip();
+ const gr=g.createLinearGradient(0,Y-RY,0,edge);gr.addColorStop(0,FACE.skin);gr.addColorStop(1,"#b42a26");g.fillStyle=gr;
+ g.beginPath();g.moveTo(X-RX-2,Y-RY-2);g.lineTo(X+RX+2,Y-RY-2);g.lineTo(X+RX+2,edge-RY*.18);g.quadraticCurveTo(X,edge+RY*.22,X-RX-2,edge-RY*.18);g.closePath();g.fill();
+ g.strokeStyle="#3a0a10";g.lineWidth=Math.max(2,W*.03);g.beginPath();g.moveTo(X-RX,edge-RY*.18);g.quadraticCurveTo(X,edge+RY*.22,X+RX,edge-RY*.18);g.stroke();g.restore();}
+
+// ===== Toestand =====
+let paused=false,pauseAt=0,mood="happy",moodT=0,talking=false,busy=false,sample=null,history=[],TL=null,tlStart=0,spd=1,ti=0,lastB=null,mO=0,mW=1,blinkT=-1e9,nextBlink=2500,started=false;
+const LID={happy:0,excited:0,surprised:0,sad:.38,wink:0,think:.22};let lidS=0,wink=0;
+const ptr={x:0,y:0};addEventListener("pointermove",e=>{ptr.x=Math.max(-1,Math.min(1,e.clientX/innerWidth*2-1));ptr.y=Math.max(-1,Math.min(1,1-e.clientY/innerHeight*2));});
+function setMood(m){mood=LID[m]!==undefined?m:"happy";moodT=performance.now();if(m==="wink")wink=performance.now();}
+function setScene(n){if(n==null||isNaN(n))return;[0,1,2].forEach(i=>$("bg"+i).classList.toggle("on",i===n));document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.s===n)));}
+function setStatus(t,live){$("status").textContent=t;$("dot").classList.toggle("live",!!live);}
+function updateBase(){try{updateCtl();}catch(e){}setBase(busy?"think":talking?((mood==="excited"||mood==="happy")?"talk2":"talk"):"idle");}
+
+// ===== Render-lus =====
+let last=performance.now(),offX=0,yaw=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(mixer)mixer.update(dt);
+ if(mood!=="happy"&&((!talking&&!busy&&now-moodT>1800)||now-moodT>9000))mood="happy";
+ // positie: op het startscherm staat de gids rechts
+ const tx=(!started&&innerWidth>900)?Math.min(1.6,innerWidth/innerHeight*.75):0;offX+=(tx-offX)*(1-Math.exp(-4*dt));pivot.position.x=offX;
+ yaw+=((ptr.x*.28+(talking?Math.sin(now/900)*.05:0))-yaw)*(1-Math.exp(-3*dt));pivot.rotation.y=yaw;
+ // lipsync
+ let o=0,w=1;
+ if(talking&&TL&&!paused){const A=TL.tl,pos=(now-tlStart)*spd;while(ti<A.length-1&&A[ti+1].t<=pos)ti++;while(ti>0&&A[ti].t>pos)ti--;
+  const it=A[ti],nx=A[Math.min(ti+1,A.length-1)];if(pos>TL.total)o=TL.tts?.14+.22*Math.abs(Math.sin(now/95)):0;else{const f=Math.max(0,Math.min(1,(pos-(it.t+it.d*.55))/Math.max(1,it.d*.45)));o=it.o*(1-f)+nx.o*f;w=it.w*(1-f)+nx.w*f;}}
+ mO+=(o-mO)*(1-Math.exp(-30*dt));mW+=(w-mW)*(1-Math.exp(-20*dt));
+ if(mouth){const k=(Math.round(mO*30)/30)+"|"+(Math.round(mW*10)/10);if(k!==mouth.last){mouth.last=k;drawMouth(Math.round(mO*30)/30,Math.round(mW*10)/10);}}
+ // knipperen en stemming in de oogleden
+ if(now>nextBlink){blinkT=now;nextBlink=now+(Math.random()<.18?320:2400+Math.random()*3200);}
+ const bl=Math.max(0,1-Math.abs((now-blinkT-70)/70));lidS+=((LID[mood]||0)-lidS)*(1-Math.exp(-6*dt));
+ const wk=Math.max(0,1-Math.abs((now-wink-350)/350));
+ lids.forEach((l,i)=>{const a=Math.round(Math.max(bl,lidS,i===0?wk:0)*24)/24;if(a!==l.last){l.last=a;drawLid(l,a);}});
+ renderer.render(scene,cam);requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+
+// ===== Stem: Claude-stemmen met browserstem als terugval =====
+const VOW={a:[.9,1.05],e:[.5,1.25],i:[.3,1.35],o:[.65,.55],u:[.4,.45],y:[.3,1.3]};
+function buildTL(text){const tl=[];let t=0,prev=" ";
+ for(let ci=0;ci<text.length;ci++){const c=text[ci].toLowerCase();let o=.16,w=1,d=55;
+  if(VOW[c]){[o,w]=VOW[c];d=c===prev?40:95;}else if("bpm".includes(c)){o=0;w=.9;d=65;}else if("fv".includes(c)){o=.1;w=1.1;d=60;}else if(c==="w"){o=.2;w=.6;d=60;}
+  else if(c===" "){o=.04;d=30;}else if(",;:".includes(c)){o=0;d=150;}else if(".!?".includes(c)){o=0;d=300;}else if(!/[a-zëï]/.test(c)){o=0;d=0;}
+  tl.push({ci,t,d,o,w});t+=d;prev=c;}return{tl,total:t};}
+const VOICES=["buttery","airy","glassy","rounded"],VNAME={buttery:"warm",airy:"luchtig",glassy:"helder",rounded:"rond"};
+let tts=null,dict=null,curTTS=null,bVoices=[],tok=0,voiceKey=null;
+try{voiceKey=localStorage.getItem("zoet_voice2");}catch(e){}
+// hoe natuurlijk klinkt een browserstem? neurale/online stemmen eerst, Nederland voor België
+function vScore(v){const n=v.name.toLowerCase();let p=0;if(/natural|neural|online/.test(n))p+=100;if(/premium|enhanced|siri/.test(n))p+=70;if(/google/.test(n))p+=50;
+ if(/fenna|maarten|colette|xander|ellen|claire/.test(n))p+=20;if(/compact|espeak|novelty/.test(n))p-=80;if(v.lang.toLowerCase().replace("_","-")==="nl-nl")p+=10;if(v.localService===false)p+=5;return p;}
+function loadBrowserVoices(){if(!("speechSynthesis"in window))return;bVoices=(speechSynthesis.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith("nl")).sort((a,b)=>vScore(b)-vScore(a));}
+function voiceList(){const L=bVoices.map(v=>({key:"b:"+v.name,type:"b",v,label:v.name.replace(/^Microsoft |\s*\(.*\)|^Google /g,"").trim()||v.name}));
+ if(tts)VOICES.forEach(id=>L.push({key:"c:"+id,type:"c",id,label:"Claude ("+VNAME[id]+")"}));return L;}
+function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x=>x.key===voiceKey)||L[0];}
+if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschanged=loadBrowserVoices;}
+const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
+function startTL(text,isTts){TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
+function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus(dict?"Klaar":"Klaar",false);}
+function speakBrowser(text,my,done,taal){
+ if(!("speechSynthesis"in window)){startTL(text,false);setTimeout(()=>{if(my===tok){stopTalk();done&&done();}},TL.total+300);return;}
+ try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}if(!bVoices.length)loadBrowserVoices();
+ const cv=curVoice(),u=new SpeechSynthesisUtterance(text);let v=cv&&cv.type==="b"?cv.v:bVoices[0];
+ if(taal&&taal!=="nl"){const all=("speechSynthesis"in window&&speechSynthesis.getVoices())||[];v=all.filter(x=>x.lang.toLowerCase().startsWith(taal.slice(0,2))).sort((a,b)=>vScore(b)-vScore(a))[0]||null;u.lang=taal;}
+ if(v)u.voice=v;if(!u.lang)u.lang=(v&&v.lang)||"nl-NL";u.rate=1;u.pitch=1.05;
+ const b=buildTL(text);u.onboundary=e=>{if(!TL||TL.tts)return;let t=0;for(const x of b.tl){if(x.ci>=e.charIndex){t=x.t;break;}}tlStart=performance.now()-t;};
+ let ended=false;const fin=()=>{if(ended||my!==tok)return;ended=true;stopTalk();done&&done();};
+ u.onstart=()=>{if(my===tok)startTL(text,false);};u.onend=fin;u.onerror=fin;let left=Math.max(6000,buildTL(text).total*2.6+3000),lastT=performance.now();const guard=()=>{if(ended||my!==tok)return;const n=performance.now();if(!paused)left-=n-lastT;lastT=n;if(left<=0)fin();else setTimeout(guard,500);};setTimeout(guard,500);
+ setTimeout(()=>{if(my===tok)speechSynthesis.speak(u);},60);}
+// Speel een reeks delen af: tekst, stemming, decor en gebaar per deel
+function perform(parts){const my=++tok;let i=0;
+ const show=k=>{const x=parts[k];if(!x)return;$("capText").textContent=x.tekst;setMood(x.mood);
+  const s=x.scene!=null?SC.indexOf(x.scene):-1;const changed=s>=0&&!$("bg"+s).classList.contains("on");if(s>=0)setScene(s);
+  const gname=GESTURE[x.gebaar]||(changed?"point":(x.mood==="excited"&&Math.random()<.5?"happy":null));if(gname)gesture(gname);};
+ const cv=curVoice();
+ if(tts&&cv&&cv.type==="c"){const lines=parts.map((x,k)=>({text:clean(x.tekst)||x.tekst,voice:cv.id,language:(x.taal||"nl"),id:"p"+k}));
+  curTTS={my,lines,show,started:{}};show(0);
+  tts.speak(lines).then(()=>{if(my===tok){curTTS=null;stopTalk();}},err=>{if(my!==tok)return;curTTS=null;stopTalk();
+   if(err&&err.code==="not_granted"){tts=null;voiceKey=null;}if(!tts&&err&&err.code!=="viewer_stopped")perform(parts);});
+  return;}
+ const next=()=>{if(i>=parts.length||my!==tok)return;show(i);speakBrowser(clean(parts[i].tekst)||parts[i].tekst,my,()=>{i++;next();},parts[i].taal);};next();}
+
+// ===== Brein: centrale system prompt + kennisbank (uit data/systeemprompt.txt en data/kennisbank.json) =====
+const SYSTEM=systeemprompt.trim();
+const KB=kennisbank;
+// Ophalen: eenvoudige trefwoordzoeker over de kennisbank. Draait echt in deze pagina, zonder externe databron.
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’'`‘]/g,"");
+const STOP=new Set("de het een en of in op van voor met is zijn wat hoe wie waar wanneer waarom ik je jij jou mijn hier er dat die dit kan kunnen wordt worden gaat gaan ook nog al niet wel naar bij om te aan als dan over meer nu straks eigenlijk zoet".split(" "));
+function retrieve(q,scene,k=6){const qn=norm(q),qt=qn.split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w));
+ const scored=KB.map(it=>{const kw=it.trefwoorden.map(norm),txt=norm(it.onderwerp+" "+it.tekst);let s=0;
+  for(const x of kw)if(x.length>2&&qn.includes(x))s+=3;
+  for(const w of qt){if(kw.some(x=>x.length>=4&&w.length>=4&&(x.startsWith(w.slice(0,5))||w.startsWith(x.slice(0,5)))))s+=2;else if(w.length>=4&&txt.includes(w.slice(0,6)))s+=1;}
+  if(scene&&it.thema===scene)s+=1.5;return{it,s};}).sort((a,b)=>b.s-a.s);
+ const out=scored.filter(x=>x.s>0).slice(0,k).map(x=>x.it);
+ if(out.length<4&&scene)for(const x of scored)if(x.it.thema===scene&&!out.includes(x.it)&&out.length<4)out.push(x.it);
+ for(const id of["v1","p1"]){const it=KB.find(x=>x.id===id);if(it&&!out.includes(it))out.push(it);}
+ return out;}
+const STATUS={"feit":"feit","vastgesteld besluit":"besluit","ambitie":"ambitie","voorstel":"voorstel","individueel perspectief":"ervaring","onzekerheid":"onzeker"};
+function sourceList(ids){const seen=new Set(),out=[];for(const id of ids||[]){const it=KB.find(x=>x.id===id);if(!it||seen.has(it.brontitel))continue;seen.add(it.brontitel);out.push(it);}return out;}
+function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=true;return;}el.hidden=false;
+ const h=document.createElement("span");h.className="srcH";h.textContent="Bronnen";el.appendChild(h);
+ items.forEach(it=>{const a=document.createElement(it.bronlink&&/^https:\/\//.test(it.bronlink)?"a":"span");a.className="src";
+  if(a.tagName==="A"){a.href=it.bronlink;a.target="_blank";a.rel="noopener";}
+  const b=document.createElement("b");b.textContent=STATUS[it.status]||it.status;b.className="st st-"+(STATUS[it.status]||"x");
+  a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));el.appendChild(a);});}
+async function askModel(prompt){if(!sample){try{sample=await claude.use("sample");}catch(e){sample=null;}}if(!sample)throw{code:"unavailable"};
+ const r=await sample(prompt,{cache:false,modelTier:"quick"});return r.text||"";}
+function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
+ if(items&&items.length){const s=document.createElement("div");s.className="msrc";renderSources(s,items);d.appendChild(s);}m.appendChild(d);m.scrollTop=m.scrollHeight;}
+let lastUser="";
+async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;
+ setMood("think");updateBase();setStatus("Denkt na",true);$("capText").textContent="…";renderSources($("sources"),[]);history.push("Gebruiker: "+text);addMsg("u",text);let out;
+ const sceneOn=[0,1,2].find(i=>$("bg"+i).classList.contains("on"));
+ const items=retrieve(text+" "+lastUser,SC[sceneOn]);lastUser=text;
+ const kennis=items.map(i=>"["+i.id+"] "+i.onderwerp+" (status: "+i.status+"; bron: "+i.bronorganisatie+", "+i.brontitel+", "+i.publicatiedatum+"; gebied: "+i.gebied+")\n"+i.tekst).join("\n\n");
+ try{const txt=await askModel(SYSTEM+"\n\nKENNISBANK-ITEMS VOOR DEZE VRAAG (alleen dit mag je als feitelijke basis gebruiken; gecontroleerd op "+KB[0].gecontroleerd+"):\n"+kennis+
+  "\n\nGESPREK TOT NU TOE (alleen deze sessie):\n"+history.slice(-12).join("\n")+
+  "\n\nOPDRACHT: antwoord als Berrie op de laatste regel van de gebruiker. Geef ALLEEN JSON zonder uitleg of backticks, in deze vorm: {\"taal\":\"nl\",\"delen\":[{\"tekst\":\"...\",\"mood\":\"happy|excited|surprised|sad|think|wink\",\"scene\":\"verleden|heden|toekomst\",\"gebaar\":\"zwaai|wijs|schouders|blij|knik|geen\"}],\"bronnen\":[\"id\"]}. "+
+  "Wees kort: meestal 1 deel, hooguit 2, samen 1 tot 3 korte zinnen en maximaal ongeveer 50 woorden (alleen bij een uitdrukkelijke vraag om meer uitleg hooguit 5 zinnen). Geen inleiding, geen herhaling van de vraag, geen samenvatting, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
+  "Gebaar: zwaai bij begroeten of afscheid, wijs als je naar een plek in het gebied verwijst, schouders als iets onbekend of nog niet besloten is, blij bij goed nieuws, knik bij instemmen, anders geen. "+
+  "Zet in bronnen de id's van de kennisbank-items waarop je feitelijke uitspraken rusten; laat bronnen leeg als je geen feiten noemt. taal is de taalcode van je antwoord.");
+  const m=txt.match(/\{[\s\S]*\}/);try{out=m?JSON.parse(m[0]):null;}catch(e2){out=null;}if(!out)out={delen:[{tekst:txt.trim()||"Daar moest ik even over nadenken. Vraag je het nog een keer?",mood:"think"}]};}
+ catch(e){out={delen:[{tekst:e&&e.code==="rate_limited"?"Ik krijg nu veel vragen tegelijk. Probeer het over een minuutje nog eens.":"Ik kan nu even niet antwoorden. Sta toe dat deze pagina Claude iets mag vragen, en probeer het opnieuw.",mood:"sad",gebaar:"schouders"}],bronnen:[]};}
+ let parts=(out.delen||[]).filter(x=>x&&typeof x.tekst==="string"&&x.tekst.trim());parts=parts.slice(0,3);if(!parts.length)parts=[{tekst:"Dat weet ik even niet. Vraag je het nog een keer?",mood:"think",gebaar:"schouders"}];
+ const taal=typeof out.taal==="string"&&/^[a-z]{2}(-[A-Za-z]{2})?$/.test(out.taal)?out.taal:"nl";parts.forEach(p=>p.taal=taal);
+ const src=sourceList(Array.isArray(out.bronnen)?out.bronnen.filter(id=>items.some(i=>i.id===id)):[]);
+ const said=parts.map(x=>x.tekst).join(" ");history.push("Berrie: "+said);addMsg("a",said,src);renderSources($("sources"),src);busy=false;if(myR!==tok){$("capText").textContent=said;updateBase();setStatus("Gestopt",false);return;}perform(parts);}
+
+// ===== Stop en pauze =====
+function usingBrowserVoice(){return !curTTS&&"speechSynthesis"in window;}
+function updateCtl(){const sb=$("stopBtn"),pb=$("pauseBtn");if(!sb)return;
+ sb.hidden=!(talking||busy||curTTS||paused);
+ pb.hidden=!((talking||paused)&&usingBrowserVoice());
+ pb.querySelector("span").textContent=paused?"Verder":"Pauze";pb.setAttribute("aria-label",paused?"Ga verder":"Pauzeer");
+ pb.querySelector("svg").innerHTML=paused?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';}
+function stopAll(){const wasBusy=busy;tok++;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}curTTS=null;talking=false;TL=null;
+ if(wasBusy)$("capText").textContent="Oké, ik stop.";setMood("happy");updateBase();setStatus("Gestopt",false);}
+function togglePause(){if(!usingBrowserVoice())return;
+ if(!paused){if(!talking)return;try{speechSynthesis.pause();}catch(e){}paused=true;pauseAt=performance.now();setStatus("Gepauzeerd",false);}
+ else{try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
+ updateCtl();}
+$("stopBtn").addEventListener("click",stopAll);$("pauseBtn").addEventListener("click",togglePause);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&(talking||busy||paused||curTTS))stopAll();});
+
+// ===== Bediening =====
+$("bar").addEventListener("submit",e=>{e.preventDefault();const t=$("inp").value.trim();if(!t)return;$("inp").value="";reply(t);});
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const s=+b.dataset.s;setScene(s);reply(["Vertel me over het verleden van ’t Zoet.","Wat gebeurt er nu in ’t Zoet?","Wat is er gepland voor de toekomst van ’t Zoet?"][s]);});
+document.querySelectorAll("#starters button").forEach((b,i)=>b.onclick=()=>{const sc=[2,1,0,-1][i];if(sc>=0)setScene(sc);reply(b.textContent);});
+function openPanel(id,btn,on){$(id).classList.toggle("open",on);$(btn).setAttribute("aria-pressed",String(on));}
+$("aboutBtn").onclick=()=>{const on=!$("about").classList.contains("open");openPanel("about","aboutBtn",on);if(on)openPanel("log","logBtn",false);};
+$("aboutClose").onclick=()=>openPanel("about","aboutBtn",false);
+$("kbDate").textContent=new Date(KB[0].gecontroleerd).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"});$("kbCount").textContent=KB.length;
+{const L=$("kbList");KB.forEach(it=>{const d=document.createElement("div");d.className="kb";const b=document.createElement("b");b.textContent=it.onderwerp;const p=document.createElement("p");p.textContent=it.tekst;
+ const m=document.createElement("div");m.className="meta";const st=document.createElement("span");st.className="st st-"+(STATUS[it.status]||"x");st.textContent=it.status;m.appendChild(st);
+ const src=document.createElement(it.bronlink&&/^https:\/\//.test(it.bronlink)?"a":"span");if(src.tagName==="A"){src.href=it.bronlink;src.target="_blank";src.rel="noopener";}src.textContent=it.bronorganisatie+(it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"");m.appendChild(src);
+ d.append(b,p,m);L.appendChild(d);});}
+$("logBtn").onclick=()=>{if(!$("log").classList.contains("open"))openPanel("about","aboutBtn",false);const o=$("log").classList.toggle("open");$("logBtn").setAttribute("aria-pressed",String(o));};
+$("logClose").onclick=()=>{$("log").classList.remove("open");$("logBtn").setAttribute("aria-pressed","false");};
+$("voice").onclick=()=>{loadBrowserVoices();const L=voiceList();if(!L.length){$("capText").textContent="Er is geen Nederlandse stem op dit apparaat gevonden.";return;}
+ const i=L.findIndex(x=>x.key===(curVoice()||{}).key),nx=L[(i+1)%L.length];voiceKey=nx.key;try{localStorage.setItem("zoet_voice2",voiceKey);}catch(e){}
+ perform([{tekst:"Hoi, zo klink ik nu. Wat vind je ervan?",mood:"wink"}]);setTimeout(()=>{$("status").textContent="Stem: "+nx.label;},50);};
+// praten: tik om te beginnen, tik nog eens om te versturen
+let listening=false,heard="",partial="";const mic=$("mic");mic.style.display="none";
+function micUI(on){listening=on;mic.classList.toggle("on",on);mic.setAttribute("aria-label",on?"Klaar met praten":"Praten");if(on)setStatus("Luistert",true);else if(!busy&&!talking)setStatus("Klaar",false);}
+function sendHeard(){const t=(heard+" "+partial).trim();heard="";partial="";$("inp").value="";if(t)reply(t);}
+mic.onclick=()=>{if(!dict)return;
+ if(listening){dict.stop().catch(()=>{}).then(()=>{micUI(false);sendHeard();});return;}
+ tok++;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();heard="";partial="";
+ dict.start().catch(e=>{micUI(false);if(e&&e.code==="not_granted"){mic.style.display="none";$("capText").textContent="Geen microfoon? Geen probleem: typ je vraag hieronder.";}else $("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";});
+ micUI(true);$("capText").textContent="Ik luister…";};
+if(typeof claude!=="undefined"&&claude.use){
+ claude.use("tts").then(t=>{if(!t)return;tts=t;
+  t.onLine(({id})=>{if(curTTS&&id){const k=+String(id).slice(1);if(!curTTS.started[k]){curTTS.started[k]=1;if(k>0)curTTS.show(k);startTL(curTTS.lines[k].text,true);}}});
+  t.onPosition(({ms})=>{if(curTTS&&TL&&TL.tts)tlStart=performance.now()-ms;});
+  t.onState(({state})=>{if(state==="speaking"&&curTTS&&!talking){const k=Object.keys(curTTS.started).length?Math.max(...Object.keys(curTTS.started).map(Number)):0;curTTS.started[k]=1;startTL(curTTS.lines[k].text,true);}});}).catch(()=>{});
+ claude.use("dictation").then(d=>{if(!d)return;dict=d;mic.style.display="";
+  d.onPartial(({text})=>{partial=text||"";$("inp").value=(heard+" "+partial).trim();});
+  d.onFinal(({text})=>{heard=(heard+" "+(text||"")).trim();partial="";$("inp").value=heard;});
+  d.onState(({state})=>{if(state==="idle"&&listening){micUI(false);sendHeard();}});}).catch(()=>{});
+ claude.use("sample").then(s=>{sample=s;}).catch(()=>{});}
+// starten
+$("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
+ loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
+loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent="Zet je geluid aan. Praten kan in Chrome, Edge en de Claude-app; typen kan overal.";loadClips();})
+ .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";});
