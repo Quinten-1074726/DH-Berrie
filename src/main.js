@@ -149,22 +149,21 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  renderer.render(scene,cam);requestAnimationFrame(frame);}
 requestAnimationFrame(frame);
 
-// ===== Stem: Claude-stemmen met browserstem als terugval =====
+// ===== Stem: Azure (via /api/tts) met browserstem als terugval =====
 const VOW={a:[.9,1.05],e:[.5,1.25],i:[.3,1.35],o:[.65,.55],u:[.4,.45],y:[.3,1.3]};
 function buildTL(text){const tl=[];let t=0,prev=" ";
  for(let ci=0;ci<text.length;ci++){const c=text[ci].toLowerCase();let o=.16,w=1,d=55;
   if(VOW[c]){[o,w]=VOW[c];d=c===prev?40:95;}else if("bpm".includes(c)){o=0;w=.9;d=65;}else if("fv".includes(c)){o=.1;w=1.1;d=60;}else if(c==="w"){o=.2;w=.6;d=60;}
   else if(c===" "){o=.04;d=30;}else if(",;:".includes(c)){o=0;d=150;}else if(".!?".includes(c)){o=0;d=300;}else if(!/[a-zëï]/.test(c)){o=0;d=0;}
   tl.push({ci,t,d,o,w});t+=d;prev=c;}return{tl,total:t};}
-const VOICES=["buttery","airy","glassy","rounded"],VNAME={buttery:"warm",airy:"luchtig",glassy:"helder",rounded:"rond"};
-let tts=null,dict=null,curTTS=null,bVoices=[],tok=0,voiceKey=null;
+let dict=null,curTTS=null,bVoices=[],tok=0,voiceKey=null;
 try{voiceKey=localStorage.getItem("zoet_voice2");}catch(e){}
 // hoe natuurlijk klinkt een browserstem? neurale/online stemmen eerst, Nederland voor België
 function vScore(v){const n=v.name.toLowerCase();let p=0;if(/natural|neural|online/.test(n))p+=100;if(/premium|enhanced|siri/.test(n))p+=70;if(/google/.test(n))p+=50;
  if(/fenna|maarten|colette|xander|ellen|claire/.test(n))p+=20;if(/compact|espeak|novelty/.test(n))p-=80;if(v.lang.toLowerCase().replace("_","-")==="nl-nl")p+=10;if(v.localService===false)p+=5;return p;}
 function loadBrowserVoices(){if(!("speechSynthesis"in window))return;bVoices=(speechSynthesis.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith("nl")).sort((a,b)=>vScore(b)-vScore(a));}
-function voiceList(){const L=bVoices.map(v=>({key:"b:"+v.name,type:"b",v,label:v.name.replace(/^Microsoft |\s*\(.*\)|^Google /g,"").trim()||v.name}));
- if(tts)VOICES.forEach(id=>L.push({key:"c:"+id,type:"c",id,label:"Claude ("+VNAME[id]+")"}));return L;}
+function voiceList(){const L=[{key:"azure",type:"a",label:"Azure (Fenna)"}];
+ bVoices.forEach(v=>L.push({key:"b:"+v.name,type:"b",v,label:v.name.replace(/^Microsoft |\s*\(.*\)|^Google /g,"").trim()||v.name}));return L;}
 function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x=>x.key===voiceKey)||L[0];}
 if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschanged=loadBrowserVoices;}
 const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
@@ -180,17 +179,36 @@ function speakBrowser(text,my,done,taal){
  let ended=false;const fin=()=>{if(ended||my!==tok)return;ended=true;stopTalk();done&&done();};
  u.onstart=()=>{if(my===tok)startTL(text,false);};u.onend=fin;u.onerror=fin;let left=Math.max(6000,buildTL(text).total*2.6+3000),lastT=performance.now();const guard=()=>{if(ended||my!==tok)return;const n=performance.now();if(!paused)left-=n-lastT;lastT=n;if(left<=0)fin();else setTimeout(guard,500);};setTimeout(guard,500);
  setTimeout(()=>{if(my===tok)speechSynthesis.speak(u);},60);}
+// Azure-stem: per deel een MP3 van /api/tts. Lukt dat niet, dan geeft fetchTTS null en spreekt de browserstem dat deel.
+const player=new Audio();let curAudio=null;
+async function fetchTTS(text,taal){try{const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,taal})});
+ if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();if(!b.size)throw new Error("lege audio");return URL.createObjectURL(b);}
+ catch(e){console.warn("Berrie: Azure-stem niet beschikbaar, browserstem als terugval.",e.message||e);return null;}}
+function stopAudio(){const a=curAudio;if(!a)return;curAudio=null;a.onplay=a.ontimeupdate=a.onloadedmetadata=a.onended=a.onerror=null;try{a.pause();}catch(e){}}
+// Speel één MP3 af en houd de lipsync-tijdlijn gelijk met audio.currentTime (zoals onPosition bij de Claude-stem).
+function playAzure(url,text,my,done,fallback){stopAudio();const a=player;curAudio=a;let began=false,ended=false;
+ const fin=ok=>{if(ended)return;ended=true;if(curAudio===a)stopAudio();URL.revokeObjectURL(url);if(my!==tok)return;if(ok){stopTalk();done();}else fallback();};
+ // tijdlijn schalen naar de echte duur van de audio en meelopen met de afspeelpositie
+ const sync=()=>{if(curAudio!==a||!TL||!TL.tts||paused)return;if(a.duration>0&&isFinite(a.duration))spd=TL.total/(a.duration*1000);tlStart=performance.now()-a.currentTime*1000;};
+ a.onplay=()=>{if(my!==tok||began)return;began=true;startTL(text,true);sync();};
+ a.ontimeupdate=sync;a.onloadedmetadata=sync;a.onended=()=>fin(true);a.onerror=()=>fin(began);
+ a.src=url;a.play().catch(()=>{if(!began)fin(false);});}
 // Speel een reeks delen af: tekst, stemming, decor en gebaar per deel
 function perform(parts){const my=++tok;let i=0;
  const show=k=>{const x=parts[k];if(!x)return;$("capText").textContent=x.tekst;setMood(x.mood);
   const s=x.scene!=null?SC.indexOf(x.scene):-1;const changed=s>=0&&!$("bg"+s).classList.contains("on");if(s>=0)setScene(s);
   const gname=GESTURE[x.gebaar]||(changed?"point":(x.mood==="excited"&&Math.random()<.5?"happy":null));if(gname)gesture(gname);};
  const cv=curVoice();
- if(tts&&cv&&cv.type==="c"){const lines=parts.map((x,k)=>({text:clean(x.tekst)||x.tekst,voice:cv.id,language:(x.taal||"nl"),id:"p"+k}));
-  curTTS={my,lines,show,started:{}};show(0);
-  tts.speak(lines).then(()=>{if(my===tok){curTTS=null;stopTalk();}},err=>{if(my!==tok)return;curTTS=null;stopTalk();
-   if(err&&err.code==="not_granted"){tts=null;voiceKey=null;}if(!tts&&err&&err.code!=="viewer_stopped")perform(parts);});
-  return;}
+ if(cv&&cv.type==="a"){stopAudio();try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;curTTS={my};updateBase();
+  const say=k=>clean(parts[k].tekst)||parts[k].tekst,get=k=>parts[k]?fetchTTS(say(k),parts[k].taal):Promise.resolve(null);
+  let pending=get(0);
+  const nextA=async()=>{if(my!==tok)return;if(i>=parts.length){curTTS=null;updateCtl();return;}
+   const k=i;show(k);const url=await pending;
+   if(my!==tok){if(url)URL.revokeObjectURL(url);return;}
+   pending=get(k+1); // volgende deel alvast ophalen terwijl dit deel speelt
+   const done=()=>{i++;nextA();},viaBrowser=()=>speakBrowser(say(k),my,done,parts[k].taal);
+   if(url)playAzure(url,say(k),my,done,viaBrowser);else viaBrowser();};
+  nextA();return;}
  const next=()=>{if(i>=parts.length||my!==tok)return;show(i);speakBrowser(clean(parts[i].tekst)||parts[i].tekst,my,()=>{i++;next();},parts[i].taal);};next();}
 
 // ===== Brein: centrale system prompt + kennisbank (uit data/systeemprompt.txt en data/kennisbank.json) =====
@@ -222,7 +240,7 @@ async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
  if(items&&items.length){const s=document.createElement("div");s.className="msrc";renderSources(s,items);d.appendChild(s);}m.appendChild(d);m.scrollTop=m.scrollHeight;}
 let lastUser="";
-async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;
+async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;
  setMood("think");updateBase();setStatus("Denkt na",true);$("capText").textContent="…";renderSources($("sources"),[]);history.push("Gebruiker: "+text);addMsg("u",text);let out;
  const sceneOn=[0,1,2].find(i=>$("bg"+i).classList.contains("on"));
  const items=retrieve(text+" "+lastUser,SC[sceneOn]);lastUser=text;
@@ -244,17 +262,18 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
  const said=parts.map(x=>x.tekst).join(" ");history.push("Berrie: "+said);addMsg("a",said,src);renderSources($("sources"),src);busy=false;if(myR!==tok){$("capText").textContent=said;updateBase();setStatus("Gestopt",false);return;}perform(parts);}
 
 // ===== Stop en pauze =====
-function usingBrowserVoice(){return !curTTS&&"speechSynthesis"in window;}
+// pauzeren kan bij de Azure-stem (audio.pause) en bij de browserstem (speechSynthesis.pause)
+function canPause(){return !!curAudio||"speechSynthesis"in window;}
 function updateCtl(){const sb=$("stopBtn"),pb=$("pauseBtn");if(!sb)return;
  sb.hidden=!(talking||busy||curTTS||paused);
- pb.hidden=!((talking||paused)&&usingBrowserVoice());
+ pb.hidden=!((talking||paused)&&canPause());
  pb.querySelector("span").textContent=paused?"Verder":"Pauze";pb.setAttribute("aria-label",paused?"Ga verder":"Pauzeer");
  pb.querySelector("svg").innerHTML=paused?'<path d="M7 5l12 7-12 7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';}
-function stopAll(){const wasBusy=busy;tok++;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}curTTS=null;talking=false;TL=null;
+function stopAll(){const wasBusy=busy;tok++;paused=false;stopAudio();try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}curTTS=null;talking=false;TL=null;
  if(wasBusy)$("capText").textContent="Oké, ik stop.";setMood("happy");updateBase();setStatus("Gestopt",false);}
-function togglePause(){if(!usingBrowserVoice())return;
- if(!paused){if(!talking)return;try{speechSynthesis.pause();}catch(e){}paused=true;pauseAt=performance.now();setStatus("Gepauzeerd",false);}
- else{try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
+function togglePause(){if(!canPause())return;
+ if(!paused){if(!talking)return;if(curAudio)curAudio.pause();else try{speechSynthesis.pause();}catch(e){}paused=true;pauseAt=performance.now();setStatus("Gepauzeerd",false);}
+ else{if(curAudio)curAudio.play().catch(()=>{});else try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
  updateCtl();}
 $("stopBtn").addEventListener("click",stopAll);$("pauseBtn").addEventListener("click",togglePause);
 addEventListener("keydown",e=>{if(e.key==="Escape"&&(talking||busy||paused||curTTS))stopAll();});
@@ -282,14 +301,10 @@ function micUI(on){listening=on;mic.classList.toggle("on",on);mic.setAttribute("
 function sendHeard(){const t=(heard+" "+partial).trim();heard="";partial="";$("inp").value="";if(t)reply(t);}
 mic.onclick=()=>{if(!dict)return;
  if(listening){dict.stop().catch(()=>{}).then(()=>{micUI(false);sendHeard();});return;}
- tok++;paused=false;try{tts&&tts.stop();}catch(e){}try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();heard="";partial="";
+ tok++;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();heard="";partial="";
  dict.start().catch(e=>{micUI(false);if(e&&e.code==="not_granted"){mic.style.display="none";$("capText").textContent="Geen microfoon? Geen probleem: typ je vraag hieronder.";}else $("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";});
  micUI(true);$("capText").textContent="Ik luister…";};
 if(typeof claude!=="undefined"&&claude.use){
- claude.use("tts").then(t=>{if(!t)return;tts=t;
-  t.onLine(({id})=>{if(curTTS&&id){const k=+String(id).slice(1);if(!curTTS.started[k]){curTTS.started[k]=1;if(k>0)curTTS.show(k);startTL(curTTS.lines[k].text,true);}}});
-  t.onPosition(({ms})=>{if(curTTS&&TL&&TL.tts)tlStart=performance.now()-ms;});
-  t.onState(({state})=>{if(state==="speaking"&&curTTS&&!talking){const k=Object.keys(curTTS.started).length?Math.max(...Object.keys(curTTS.started).map(Number)):0;curTTS.started[k]=1;startTL(curTTS.lines[k].text,true);}});}).catch(()=>{});
  claude.use("dictation").then(d=>{if(!d)return;dict=d;mic.style.display="";
   d.onPartial(({text})=>{partial=text||"";$("inp").value=(heard+" "+partial).trim();});
   d.onFinal(({text})=>{heard=(heard+" "+(text||"")).trim();partial="";$("inp").value=heard;});
