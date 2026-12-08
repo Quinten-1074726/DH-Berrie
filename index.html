@@ -5,10 +5,28 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Laadscherm: staat hier inline zodat het vanaf de eerste frame goed staat, nog voordat src/style.css geladen is */
+html,body{margin:0;background:#2a1418;overflow:hidden}
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 90% at 50% 40%,#e0384b 0%,#d42a3c 45%,#a91d2e 100%);color:#fff;text-align:center;font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;transition:opacity .6s ease,visibility 0s linear .6s}
+#loader.gone{opacity:0;visibility:hidden}
+#loader .ld{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:14px}
+.ld-icon{width:112px;height:112px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(60,0,10,.3);animation:bob 1.6s ease-in-out infinite}
+.ld-icon svg{width:76px;height:76px}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-4deg)}}
+#ldText{margin:0;font-size:20px;font-weight:700;line-height:1.35}
+.ld-bar{width:100%;height:10px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden}
+.ld-bar span{display:block;height:100%;width:0;background:#fff;border-radius:inherit;transition:width .25s}
+#ldPct{margin:0;font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
+#ldRetry{height:44px;padding:0 22px;border:0;border-radius:999px;background:#fff;color:#a91d2e;font:inherit;font-weight:700;cursor:pointer}
+#ldRetry[hidden]{display:none}
+#loader.fout .ld-icon{animation:none}#loader.fout .ld-bar,#loader.fout #ldPct{display:none}#loader.fout #ldText{font-size:17px}
+@media (prefers-reduced-motion:reduce){#loader,#loader *{transition:none!important;animation:none!important}}
+</style>
 </head><body>
 <!-- Laadscherm: volgt de echte laadvoortgang van het model en de animaties (src/main.js) en fadet daarna weg -->
 <div id="loader" role="status" aria-live="polite"><div class="ld">
- <div class="ld-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9c-6 0-10 4-10 9 0 6 5 11 10 11s10-5 10-11c0-5-4-9-10-9z" fill="#d42a3c"/><path d="M16 10c-2-3-6-3-8-1 3 0 5 1 6 2-2-1-5 0-6 2 3-1 6-1 8-1 2 0 5 0 8 1-1-2-4-3-6-2 1-1 3-2 6-2-2-2-6-2-8 1z" fill="#2f8a3a"/><g fill="#ffd36a"><circle cx="12" cy="17" r="1"/><circle cx="20" cy="17" r="1"/><circle cx="16" cy="21" r="1"/><circle cx="13" cy="24" r="1"/><circle cx="19" cy="24" r="1"/></g></svg></div>
+ <div class="ld-icon"><svg class="berrie-icon" width="76" height="76" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 29.5C9.6 27 4.5 21.2 4.5 15.6 4.5 11.4 7.6 8.8 11.3 8.8c1.9 0 3.5.7 4.7 1.7 1.2-1 2.8-1.7 4.7-1.7 3.7 0 6.8 2.6 6.8 6.8 0 5.6-5.1 11.4-11.5 13.9z" fill="#d42a3c"/><path d="M16 12.6l-3.6 1.6 1-3.2-4.2-.8 3.6-1.5-1.3-3 4.5 2 4.5-2-1.3 3 3.6 1.5-4.2.8 1 3.2z" fill="#2f8a3a"/><path d="M16 7.6V3" stroke="#2f8a3a" stroke-width="1.8" stroke-linecap="round" fill="none"/><g fill="#ffd9de"><ellipse cx="10.4" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="17.2" rx=".75" ry="1.05"/><ellipse cx="21.6" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="13" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="19" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="25.6" rx=".75" ry="1.05"/></g></svg></div>
  <p id="ldText">Berrie wordt wakker…</p>
  <div class="ld-bar" id="ldBar" role="progressbar" aria-label="Laden" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="ldFill"></span></div>
  <p id="ldPct" aria-hidden="true">0%</p>
@@ -30,7 +48,7 @@ window.addEventListener("error",function(e){if(e instanceof ErrorEvent)window.be
 </div>
 
 <section id="intro" aria-labelledby="title"><div class="card">
- <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9c-6 0-10 4-10 9 0 6 5 11 10 11s10-5 10-11c0-5-4-9-10-9z" fill="#d42a3c"/><path d="M16 10c-2-3-6-3-8-1 3 0 5 1 6 2-2-1-5 0-6 2 3-1 6-1 8-1 2 0 5 0 8 1-1-2-4-3-6-2 1-1 3-2 6-2-2-2-6-2-8 1z" fill="#2f8a3a"/><g fill="#ffd36a"><circle cx="12" cy="17" r="1"/><circle cx="20" cy="17" r="1"/><circle cx="16" cy="21" r="1"/><circle cx="13" cy="24" r="1"/><circle cx="19" cy="24" r="1"/></g></svg>’t Zoet · Gebiedsgids Breda</div>
+ <div class="brand"><svg class="berrie-icon" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 29.5C9.6 27 4.5 21.2 4.5 15.6 4.5 11.4 7.6 8.8 11.3 8.8c1.9 0 3.5.7 4.7 1.7 1.2-1 2.8-1.7 4.7-1.7 3.7 0 6.8 2.6 6.8 6.8 0 5.6-5.1 11.4-11.5 13.9z" fill="#d42a3c"/><path d="M16 12.6l-3.6 1.6 1-3.2-4.2-.8 3.6-1.5-1.3-3 4.5 2 4.5-2-1.3 3 3.6 1.5-4.2.8 1 3.2z" fill="#2f8a3a"/><path d="M16 7.6V3" stroke="#2f8a3a" stroke-width="1.8" stroke-linecap="round" fill="none"/><g fill="#ffd9de"><ellipse cx="10.4" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="17.2" rx=".75" ry="1.05"/><ellipse cx="21.6" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="13" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="19" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="25.6" rx=".75" ry="1.05"/></g></svg>’t Zoet · Gebiedsgids Breda</div>
  <h1 id="title">Maak kennis met <em>Berrie</em></h1>
  <p class="lead">Berrie is de digitale stem van ’t Zoet: een AI-gids die je meeneemt in het verleden, heden en de toekomst van het voormalige suikerfabrieksterrein in Breda.</p>
  <ul class="topics">
@@ -45,7 +63,7 @@ window.addEventListener("error",function(e){if(e instanceof ErrorEvent)window.be
 </div></section>
 
 <header id="top">
- <div class="brand card"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9c-6 0-10 4-10 9 0 6 5 11 10 11s10-5 10-11c0-5-4-9-10-9z" fill="#d42a3c"/><path d="M16 10c-2-3-6-3-8-1 3 0 5 1 6 2-2-1-5 0-6 2 3-1 6-1 8-1 2 0 5 0 8 1-1-2-4-3-6-2 1-1 3-2 6-2-2-2-6-2-8 1z" fill="#2f8a3a"/></svg><span>’t Zoet · Gebiedsgids</span></div>
+ <div class="brand card"><svg class="berrie-icon" width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 29.5C9.6 27 4.5 21.2 4.5 15.6 4.5 11.4 7.6 8.8 11.3 8.8c1.9 0 3.5.7 4.7 1.7 1.2-1 2.8-1.7 4.7-1.7 3.7 0 6.8 2.6 6.8 6.8 0 5.6-5.1 11.4-11.5 13.9z" fill="#d42a3c"/><path d="M16 12.6l-3.6 1.6 1-3.2-4.2-.8 3.6-1.5-1.3-3 4.5 2 4.5-2-1.3 3 3.6 1.5-4.2.8 1 3.2z" fill="#2f8a3a"/><path d="M16 7.6V3" stroke="#2f8a3a" stroke-width="1.8" stroke-linecap="round" fill="none"/><g fill="#ffd9de"><ellipse cx="10.4" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="17.2" rx=".75" ry="1.05"/><ellipse cx="21.6" cy="16.4" rx=".75" ry="1.05"/><ellipse cx="13" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="19" cy="21.4" rx=".75" ry="1.05"/><ellipse cx="16" cy="25.6" rx=".75" ry="1.05"/></g></svg><span class="bname"><b>Berrie</b><small>Gebiedsgids ’t Zoet · Breda</small></span></div>
  <nav class="seg card" aria-label="Onderwerp">
   <button type="button" data-s="0" aria-pressed="false">Verleden</button><button type="button" data-s="1" aria-pressed="true">Heden</button><button type="button" data-s="2" aria-pressed="false">Toekomst</button>
  </nav>
@@ -60,18 +78,20 @@ window.addEventListener("error",function(e){if(e instanceof ErrorEvent)window.be
 
 <aside id="about" class="card panel" aria-label="Over Berrie"><header>Over Berrie<button type="button" class="iconbtn" id="aboutClose" aria-label="Sluiten" style="width:36px;height:36px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="pbody">
  <p>Berrie is een prototype van een AI-gebiedsagent voor ’t Zoet in Breda. Hij spreekt niet namens de gemeente, de provincie of andere partijen.</p>
- <h3>Wat werkt echt</h3><ul class="ok">
+ <details class="acc"><summary>Hoe Berrie antwoordt</summary><ul class="ok">
   <li>Antwoorden worden gemaakt door een taalmodel: eerst Gemini van Google; is dat te druk of te traag, dan een model via Groq, en als laatste Gemma van Google. Het model krijgt een vaste system prompt met guardrails.</li>
   <li>Bij elke vraag zoekt de pagina de best passende items uit de kennisbank en geeft alleen die mee als feitelijke basis.</li>
   <li>Onder elk antwoord staan de gebruikte bronnen, met status en datum.</li>
-  <li>Berrie onthoudt het gesprek zolang deze pagina open is.</li>
-  <li>Spraak: tik op de microfoon en stel je vraag. Je opname wordt omgezet naar tekst door Groq (Whisper); deze website slaat het geluid niet op. Lukt dat niet, dan probeert je browser het zelf (Chrome, Edge of Safari), en dan kan je stem naar Google, Microsoft of Apple gaan. Berrie leest voor met een stem van Azure Speech (Microsoft): Fenna, Maarten of Colette, te kiezen met het golfjes-icoon. Lukt dat niet, of kies je zelf een browserstem, dan spreekt je browser.</li></ul>
- <h3>Wat (nog) niet</h3><ul class="no">
+  <li>Berrie onthoudt het gesprek zolang deze pagina open is.</li></ul></details>
+ <details class="acc"><summary>Praten en luisteren</summary><ul class="ok">
+  <li>Spraak: tik op de microfoon en stel je vraag. Je opname wordt omgezet naar tekst door Groq (Whisper); deze website slaat het geluid niet op. Lukt dat niet, dan probeert je browser het zelf (Chrome, Edge of Safari), en dan kan je stem naar Google, Microsoft of Apple gaan. Berrie leest voor met een stem van Azure Speech (Microsoft): Fenna, Maarten of Colette, te kiezen met het golfjes-icoon. Lukt dat niet, of kies je zelf een browserstem, dan spreekt je browser.</li></ul></details>
+ <details class="acc"><summary>Wat (nog) niet</summary><ul class="no">
   <li>Geen live koppeling met websites, databases of systemen van de gemeente: de kennis is een vaste selectie, laatst gecontroleerd op <span id="kbDate"></span>.</li>
+  <li>Het zoeken in de kennisbank gaat op trefwoorden, niet op betekenis: een vraag met andere woorden vindt soms minder.</li></ul></details>
+ <details class="acc"><summary>Privacy en diensten</summary><ul class="no">
   <li>Deze website slaat je gesprek niet op en stuurt niets door naar de gemeente. Ideeën of meldingen geef je zelf door via crossmarkbreda.nl of breda.nl/contact.</li>
-  <li>Wat je typt of zegt gaat wel naar externe diensten: je vraag naar Google of Groq, je opname naar Groq, en Berries antwoord naar Microsoft om voor te lezen. Op het gratis plan van Google kan wat je typt gebruikt worden om modellen te verbeteren: typ of zeg geen persoonsgegevens.</li>
-  <li>Het zoeken in de kennisbank gaat op trefwoorden, niet op betekenis: een vraag met andere woorden vindt soms minder.</li></ul>
- <h3>Kennisbank (<span id="kbCount"></span> items)</h3><div id="kbList"></div>
+  <li>Wat je typt of zegt gaat wel naar externe diensten: je vraag naar Google of Groq, je opname naar Groq, en Berries antwoord naar Microsoft om voor te lezen. Op het gratis plan van Google kan wat je typt gebruikt worden om modellen te verbeteren: typ of zeg geen persoonsgegevens.</li></ul></details>
+ <details class="acc"><summary><span>Kennisbank (<span id="kbCount"></span> bronnen)</span></summary><div id="kbList"></div></details>
 </div></aside>
 <div id="voiceMenu" class="card" role="menu" aria-label="Stem kiezen" hidden></div>
 <section id="dock" aria-label="Praat met Berrie">
