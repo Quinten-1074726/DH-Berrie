@@ -2,6 +2,7 @@
 <html lang="nl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gebiedsagent ’t Zoet</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head><body>
@@ -60,15 +61,15 @@ window.addEventListener("error",function(e){if(e instanceof ErrorEvent)window.be
 <aside id="about" class="card panel" aria-label="Over Berrie"><header>Over Berrie<button type="button" class="iconbtn" id="aboutClose" aria-label="Sluiten" style="width:36px;height:36px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="pbody">
  <p>Berrie is een prototype van een AI-gebiedsagent voor ’t Zoet in Breda. Hij spreekt niet namens de gemeente, de provincie of andere partijen.</p>
  <h3>Wat werkt echt</h3><ul class="ok">
-  <li>Antwoorden worden gemaakt door een taalmodel van Google (Gemini, met Gemma als reserve) of, als die niet beschikbaar zijn, van Groq. Het model krijgt een vaste system prompt met guardrails.</li>
+  <li>Antwoorden worden gemaakt door een taalmodel: eerst Gemini van Google; is dat te druk of te traag, dan een model via Groq, en als laatste Gemma van Google. Het model krijgt een vaste system prompt met guardrails.</li>
   <li>Bij elke vraag zoekt de pagina de best passende items uit de kennisbank en geeft alleen die mee als feitelijke basis.</li>
   <li>Onder elk antwoord staan de gebruikte bronnen, met status en datum.</li>
   <li>Berrie onthoudt het gesprek zolang deze pagina open is.</li>
-  <li>Spraak: tik op de microfoon en stel je vraag. Je opname wordt omgezet naar tekst door Groq (Whisper); deze website slaat het geluid niet op. Lukt dat niet, dan probeert je browser het zelf (Chrome, Edge of Safari), en dan kan je stem naar Google, Microsoft of Apple gaan. Voorlezen met een stem van Azure Speech (Microsoft) of, als die niet lukt, met een stem van je browser.</li></ul>
+  <li>Spraak: tik op de microfoon en stel je vraag. Je opname wordt omgezet naar tekst door Groq (Whisper); deze website slaat het geluid niet op. Lukt dat niet, dan probeert je browser het zelf (Chrome, Edge of Safari), en dan kan je stem naar Google, Microsoft of Apple gaan. Berrie leest voor met een stem van Azure Speech (Microsoft): Fenna, Maarten of Colette, te kiezen met het golfjes-icoon. Lukt dat niet, of kies je zelf een browserstem, dan spreekt je browser.</li></ul>
  <h3>Wat (nog) niet</h3><ul class="no">
   <li>Geen live koppeling met websites, databases of systemen van de gemeente: de kennis is een vaste selectie, laatst gecontroleerd op <span id="kbDate"></span>.</li>
   <li>Deze website slaat je gesprek niet op en stuurt niets door naar de gemeente. Ideeën of meldingen geef je zelf door via crossmarkbreda.nl of breda.nl/contact.</li>
-  <li>Wat je typt of zegt gaat wel naar de dienst van het taalmodel. Op het gratis plan van Google kan dat gebruikt worden om modellen te verbeteren: typ geen persoonsgegevens.</li>
+  <li>Wat je typt of zegt gaat wel naar externe diensten: je vraag naar Google of Groq, je opname naar Groq, en Berries antwoord naar Microsoft om voor te lezen. Op het gratis plan van Google kan wat je typt gebruikt worden om modellen te verbeteren: typ of zeg geen persoonsgegevens.</li>
   <li>Het zoeken in de kennisbank gaat op trefwoorden, niet op betekenis: een vraag met andere woorden vindt soms minder.</li></ul>
  <h3>Kennisbank (<span id="kbCount"></span> items)</h3><div id="kbList"></div>
 </div></aside>

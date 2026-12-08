@@ -257,7 +257,7 @@ function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=t
   if(a.tagName==="A"){a.href=it.bronlink;a.target="_blank";a.rel="noopener";}
   const b=document.createElement("b");b.textContent=STATUS[it.status]||it.status;b.className="st st-"+(STATUS[it.status]||"x");
   a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));list.appendChild(a);});}
-// Taalmodel via onze eigen server (/api/chat): Gemini, dan Gemma, dan Groq. De sleutels staan alleen op de server.
+// Taalmodel via onze eigen server (/api/chat): Gemini, dan Groq, dan Gemma. De sleutels staan alleen op de server.
 async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system,user})});}catch(e){throw{code:"offline"};}
  let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider,"("+d.model+") in",d.ms,"ms");return d.text||"";}
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
