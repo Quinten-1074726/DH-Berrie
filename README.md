@@ -1,7 +1,7 @@
 # DH-Berrie
 Berrie, interactieve 3D-gids voor ’t Zoet in Breda (minor Digital Humans)
 
-Berrie is een 3D-aardbei die bezoekers vertelt over ’t Zoet, met antwoorden uit een vaste kennisbank en bronvermelding. Vite + vanilla JavaScript, three.js r128 via de CDN, serverfuncties in `api/` op Vercel.
+Berrie is een 3D-aardbei die bezoekers vertelt over ’t Zoet, met antwoorden uit een vaste kennisbank en bronvermelding. Vite + vanilla JavaScript, three.js r128 (lokaal in `public/vendor/three/`), serverfuncties in `api/` op Vercel.
 
 ## Lokaal starten
 
@@ -58,5 +58,5 @@ De limieten per IP (vragen, stem, spraak) worden in het geheugen van de functie 
 | `data/` | System prompt en kennisbank |
 | `server/` | Logica voor chat, stem en spraak (gedeeld door Vercel en de Vite-middleware) |
 | `api/` | Vercel-serverfuncties |
-| `public/` | Model, animaties en favicon |
+| `public/` | Model, animaties, three.js r128 (`vendor/three/`) en favicon |
 | `referentie/` | Het oorspronkelijke prototype |

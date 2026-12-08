@@ -101,13 +101,12 @@ window.addEventListener("error",function(e){if(e instanceof ErrorEvent)window.be
   <button type="button" id="mic" aria-label="Praten" title="Tik om te praten, tik nog eens om te versturen (maximaal 30 seconden)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <label for="inp" class="sr">Typ je vraag</label><input id="inp" autocomplete="off" maxlength="600" placeholder="Typ een vraag over ’t Zoet…">
 
-<!-- three.js r128 en loaders van de CDN: gewone scripttags, vóór onze eigen code -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/fflate.min.js"></script>
-<script>window.fflate||document.write('<script src="https://cdn.jsdelivr.net/npm/fflate@0.6.10/umd/index.js"><\/script>')</script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSUtils.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/curves/NURBSCurve.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<!-- three.js r128 en loaders, lokaal in public/vendor/three (zelfde bestanden als op de CDN): gewone scripttags, vóór onze eigen code -->
+<script src="/vendor/three/three.min.js"></script>
+<script src="/vendor/three/fflate.min.js"></script>
+<script src="/vendor/three/NURBSUtils.js"></script>
+<script src="/vendor/three/NURBSCurve.js"></script>
+<script src="/vendor/three/FBXLoader.js"></script>
+<script src="/vendor/three/GLTFLoader.js"></script>
 <script type="module" src="/src/main.js"></script>
 </body></html>
