@@ -156,7 +156,7 @@ function buildTL(text){const tl=[];let t=0,prev=" ";
   if(VOW[c]){[o,w]=VOW[c];d=c===prev?40:95;}else if("bpm".includes(c)){o=0;w=.9;d=65;}else if("fv".includes(c)){o=.1;w=1.1;d=60;}else if(c==="w"){o=.2;w=.6;d=60;}
   else if(c===" "){o=.04;d=30;}else if(",;:".includes(c)){o=0;d=150;}else if(".!?".includes(c)){o=0;d=300;}else if(!/[a-zëï]/.test(c)){o=0;d=0;}
   tl.push({ci,t,d,o,w});t+=d;prev=c;}return{tl,total:t};}
-let dict=null,curTTS=null,bVoices=[],tok=0,voiceKey=null;
+let curTTS=null,bVoices=[],tok=0,voiceKey=null;
 // Azure-stemmen bovenaan het stemmenmenu (de server accepteert alleen deze); standaard Fenna. De keuze wordt onthouden.
 const AZURE=[{stem:"nl-NL-MaartenNeural",label:"Maarten (man)"},{stem:"nl-NL-FennaNeural",label:"Fenna (vrouw)"},{stem:"nl-NL-ColetteNeural",label:"Colette (vrouw)"}],DEFAULT_VOICE="a:nl-NL-FennaNeural";
 try{voiceKey=localStorage.getItem("zoet_stem");}catch(e){}
@@ -170,7 +170,7 @@ function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x
 if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschanged=loadBrowserVoices;}
 const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
 function startTL(text,isTts){TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
-function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus(dict?"Klaar":"Klaar",false);}
+function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus("Klaar",false);}
 function speakBrowser(text,my,done,taal){
  if(!("speechSynthesis"in window)){startTL(text,false);setTimeout(()=>{if(my===tok){stopTalk();done&&done();}},TL.total+300);return;}
  try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}if(!bVoices.length)loadBrowserVoices();
@@ -311,22 +311,29 @@ function pickVoice(x){voiceKey=x.key;try{localStorage.setItem("zoet_stem",voiceK
 $("voice").onclick=e=>{e.stopPropagation();showMenu($("voiceMenu").hidden);};
 addEventListener("pointerdown",e=>{if(!$("voiceMenu").hidden&&!$("voiceMenu").contains(e.target)&&!$("voice").contains(e.target))showMenu(false);});
 // praten: tik om te beginnen, tik nog eens om te versturen
-let listening=false,heard="",partial="";const mic=$("mic");mic.style.display="none";
+// Spraakherkenning van de browser (Web Speech API). Niet ondersteund (bijv. Firefox): microfoonknop verborgen, typen kan altijd.
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let listening=false,heard="",partial="",rec=null;const mic=$("mic");mic.style.display=SR?"":"none";
 function micUI(on){listening=on;mic.classList.toggle("on",on);mic.setAttribute("aria-label",on?"Klaar met praten":"Praten");if(on)setStatus("Luistert",true);else if(!busy&&!talking)setStatus("Klaar",false);}
-function sendHeard(){const t=(heard+" "+partial).trim();heard="";partial="";$("inp").value="";if(t)reply(t);}
-mic.onclick=()=>{if(!dict)return;
- if(listening){dict.stop().catch(()=>{}).then(()=>{micUI(false);sendHeard();});return;}
+function sendHeard(){const t=(heard+" "+partial).replace(/\s+/g," ").trim();heard="";partial="";$("inp").value="";if(t)reply(t);}
+mic.onclick=()=>{if(!SR)return;
+ // tweede tik: stoppen; onend verstuurt wat er gehoord is
+ if(listening){try{rec.stop();}catch(e){micUI(false);sendHeard();}return;}
  tok++;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();heard="";partial="";
- dict.start().catch(e=>{micUI(false);if(e&&e.code==="not_granted"){mic.style.display="none";$("capText").textContent="Geen microfoon? Geen probleem: typ je vraag hieronder.";}else $("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";});
+ const r=new SR();rec=r;let failed=false;
+ r.lang="nl-NL";r.interimResults=true;r.continuous=true; // tussenresultaten tonen; blijven luisteren tot de tweede tik
+ r.onresult=e=>{if(rec!==r)return;let tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const x=e.results[k];if(x.isFinal)heard=(heard+" "+x[0].transcript).trim();else tmp+=x[0].transcript;}
+  partial=tmp;$("inp").value=(heard+" "+partial).replace(/\s+/g," ").trim();};
+ r.onerror=e=>{if(rec!==r)return;failed=true;
+  if(e.error==="not-allowed"||e.error==="service-not-allowed"){mic.style.display="none";$("capText").textContent="Geen microfoon? Geen probleem: typ je vraag hieronder.";}
+  else if(e.error==="no-speech")$("capText").textContent="Ik hoorde niets. Tik op de microfoon en probeer het nog eens, of typ je vraag.";
+  else if(e.error!=="aborted")$("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";};
+ // de browser stopt ook zelf (stilte, tweede tik, fout): dan versturen, behalve na een fout
+ r.onend=()=>{if(rec!==r)return;rec=null;if(!listening)return;micUI(false);if(failed&&!(heard+partial).trim()){heard="";partial="";$("inp").value="";}else sendHeard();};
+ try{r.start();}catch(e){rec=null;$("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";return;}
  micUI(true);$("capText").textContent="Ik luister…";};
-if(typeof claude!=="undefined"&&claude.use){
- claude.use("dictation").then(d=>{if(!d)return;dict=d;mic.style.display="";
-  d.onPartial(({text})=>{partial=text||"";$("inp").value=(heard+" "+partial).trim();});
-  d.onFinal(({text})=>{heard=(heard+" "+(text||"")).trim();partial="";$("inp").value=heard;});
-  d.onState(({state})=>{if(state==="idle"&&listening){micUI(false);sendHeard();}});}).catch(()=>{});
-}
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
-loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent="Zet je geluid aan. Praten kan in Chrome, Edge en de Claude-app; typen kan overal.";loadClips();})
+loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=SR?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";loadClips();})
  .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";});
