@@ -106,6 +106,25 @@ a.src:hover{text-decoration:underline}
 #voiceMenu button::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--mute)}
 #voiceMenu button[aria-checked=true]{font-weight:700}
 #voiceMenu button[aria-checked=true]::before{border-color:var(--red);background:radial-gradient(var(--red) 45%,transparent 50%)}
+/* laadscherm */
+#loader{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:radial-gradient(120% 90% at 50% 40%,#e0384b 0%,var(--red) 45%,var(--red-d) 100%);color:#fff;text-align:center;transition:opacity .6s ease,visibility 0s linear .6s}
+#loader.gone{opacity:0;visibility:hidden}
+#loader .ld{width:min(320px,100%);display:flex;flex-direction:column;align-items:center;gap:14px}
+.ld-icon{width:112px;height:112px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 10px 30px rgba(60,0,10,.3);animation:bob 1.6s ease-in-out infinite}
+.ld-icon svg{width:76px;height:76px}
+@keyframes bob{50%{transform:translateY(-8px) rotate(-4deg)}}
+#ldText{margin:0;font-size:20px;font-weight:700;line-height:1.35}
+.ld-bar{width:100%;height:10px;border-radius:999px;background:rgba(255,255,255,.25);overflow:hidden}
+.ld-bar span{display:block;height:100%;width:0;background:#fff;border-radius:inherit;transition:width .25s}
+#ldPct{margin:0;font-size:13px;opacity:.85;font-variant-numeric:tabular-nums}
+#ldRetry{height:44px;padding:0 22px;border:0;border-radius:999px;background:#fff;color:var(--red-d);font-weight:700}
+#loader.fout .ld-icon{animation:none}#loader.fout .ld-bar,#loader.fout #ldPct{display:none}#loader.fout #ldText{font-size:17px}
+/* bronnen: standaard ingeklapt achter een knopje */
+.srcToggle{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:none;font-size:12px;font-weight:700;color:var(--mute)}
+.srcToggle::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.srcToggle[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+.srcToggle:hover{color:var(--ink)}
+.srcList{display:flex;flex-wrap:wrap;gap:6px;width:100%}.srcList[hidden]{display:none}.m.a .msrc .srcList{gap:4px}
 @media (max-width:900px){
  #intro{left:12px;right:12px;width:auto;top:auto;bottom:calc(var(--sa-b) + 12px);justify-content:flex-end;max-height:62vh}
  #intro h1{margin-top:12px}.topics li{padding:8px 10px}#intro p.lead{font-size:16px;margin-bottom:14px}

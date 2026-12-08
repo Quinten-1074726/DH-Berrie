@@ -35,15 +35,30 @@ function fit(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);cam.
 addEventListener("resize",fit);fit();
 
 // ===== Laden =====
-async function fetchBuf(url,onProg){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);
- const total=+r.headers.get("content-length")||0;if(!r.body||!total||!onProg)return r.arrayBuffer();
- const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onProg(got/total);}
+// onProg(binnen, totaal) in bytes; zonder content-length pas aan het eind
+async function fetchBuf(url,onProg){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status+" bij "+url);
+ const total=+r.headers.get("content-length")||0;if(!r.body||!total||!onProg){const b=await r.arrayBuffer();onProg&&onProg(b.byteLength,b.byteLength);return b;}
+ const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onProg(got,total);}
  const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length;}return out.buffer;}
 let model=null,body=null,mixer=null,ready=false,hipsLock=null;const actions={};
 const fbxLoader=new T.FBXLoader();
 function lockHips(clip){for(const tr of clip.tracks){if(/Hips\.position$/.test(tr.name)){const v=tr.values;if(!hipsLock)hipsLock=[v[0],v[2]];for(let i=0;i<v.length;i+=3){v[i]=hipsLock[0];v[i+2]=hipsLock[1];}}}return clip;}
-async function loadModel(){
- const buf=await fetchBuf(ASSETS.idle,p=>{$("loadBar").style.width=Math.round(p*85)+"%";});
+// Laadvoortgang voor het laadscherm: bytes van model + animaties tellen voor 90%, daarna verwerken van model en animaties elk 5%.
+const CLIPS=["wave","talk","think","talk2","point","shrug","happy"],prog={},stap={model:false,clips:false};
+function showProgress(){if($("loader").classList.contains("fout"))return; // na een laadfout de melding laten staan
+ let got=0,tot=0;for(const k in prog){const[g,t]=prog[k];got+=g;tot+=Math.max(g,t);}
+ const pct=Math.round(Math.min(1,(tot?got/tot:0)*.9+(stap.model?.05:0)+(stap.clips?.05:0))*100);
+ $("ldFill").style.width=pct+"%";$("ldBar").setAttribute("aria-valuenow",String(pct));$("ldPct").textContent=pct+"%";$("loadBar").style.width=pct+"%";
+ if(tot&&got>=tot&&!stap.clips)$("ldText").textContent="Bijna klaar…";}
+const track=k=>(g,t)=>{prog[k]=[g,t];showProgress();};
+// alles tegelijk downloaden (dan zijn de totalen snel bekend), daarna op volgorde verwerken
+async function loadAll(){const bufs={};
+ for(const k of ["idle",...CLIPS])if(ASSETS[k]){prog[k]=[0,0];bufs[k]=fetchBuf(ASSETS[k],track(k));}
+ for(const k of CLIPS)if(bufs[k])bufs[k]=bufs[k].catch(e=>{console.warn("animatie",k,e);return null;}); // een animatie mag ontbreken
+ const buf=await bufs.idle;await new Promise(r=>setTimeout(r,30)); // scherm even bijwerken voor het zware verwerken
+ await loadModel(buf);stap.model=true;showProgress();
+ await loadClips(bufs);stap.clips=true;showProgress();}
+async function loadModel(buf){
  const fbx=fbxLoader.parse(buf,"");
  let needTex=false;
  fbx.traverse(o=>{if(o.isMesh){body=o;const old=Array.isArray(o.material)?o.material[0]:o.material,map=old&&old.map;if(map){map.encoding=T.sRGBEncoding;map.anisotropy=8;map.format=T.RGBFormat;}else needTex=true;
@@ -63,8 +78,8 @@ async function loadModel(){
 }
 let texFallback=false;
 function loadTexFallback(){if(texFallback||!ASSETS.glb)return;texFallback=true;new T.GLTFLoader().load(ASSETS.glb,g=>{g.scene.traverse(o=>{if(o.isMesh&&o.material.map&&body){const m=o.material.map;m.encoding=T.sRGBEncoding;m.format=T.RGBFormat;m.flipY=true;m.needsUpdate=true;body.material.map=m;body.material.color.set(0xffffff);body.material.needsUpdate=true;}});});}
-async function loadClips(){for(const k of ["wave","talk","think","talk2","point","shrug","happy"]){if(!ASSETS[k])continue;
- try{const g=fbxLoader.parse(await fetchBuf(ASSETS[k]),"");const c=g.animations[0];if(c){c.name=k;lockHips(c);actions[k]=mixer.clipAction(c);}}catch(e){console.warn("animatie",k,e);}}}
+async function loadClips(bufs){for(const k of CLIPS){const buf=bufs[k]&&await bufs[k];if(!buf)continue;
+ try{const g=fbxLoader.parse(buf,"");const c=g.animations[0];if(c){c.name=k;lockHips(c);actions[k]=mixer.clipAction(c);}}catch(e){console.warn("animatie",k,e);}}}
 
 // ===== Animaties: rustig wisselen tussen basis en gebaren =====
 let cur=null,base="idle",shot=null;
@@ -230,12 +245,18 @@ function retrieve(q,scene,k=6){const qn=norm(q),qt=qn.split(/[^a-z0-9]+/).filter
  return out;}
 const STATUS={"feit":"feit","vastgesteld besluit":"besluit","ambitie":"ambitie","voorstel":"voorstel","individueel perspectief":"ervaring","onzekerheid":"onzeker"};
 function sourceList(ids){const seen=new Set(),out=[];for(const id of ids||[]){const it=KB.find(x=>x.id===id);if(!it||seen.has(it.brontitel))continue;seen.add(it.brontitel);out.push(it);}return out;}
+// Bronnen standaard ingeklapt: een knopje "Bronnen (n)" klapt de lijst open en dicht. Geen bronnen: geen knopje.
+let srcId=0;
 function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=true;return;}el.hidden=false;
- const h=document.createElement("span");h.className="srcH";h.textContent="Bronnen";el.appendChild(h);
+ const btn=document.createElement("button"),list=document.createElement("div");
+ btn.type="button";btn.className="srcToggle";btn.textContent="Bronnen ("+items.length+")";btn.setAttribute("aria-expanded","false");
+ list.className="srcList";list.hidden=true;list.id="bronnen"+(++srcId);btn.setAttribute("aria-controls",list.id);
+ btn.onclick=()=>{const open=list.hidden;list.hidden=!open;btn.setAttribute("aria-expanded",String(open));};
+ el.append(btn,list);
  items.forEach(it=>{const a=document.createElement(it.bronlink&&/^https:\/\//.test(it.bronlink)?"a":"span");a.className="src";
   if(a.tagName==="A"){a.href=it.bronlink;a.target="_blank";a.rel="noopener";}
   const b=document.createElement("b");b.textContent=STATUS[it.status]||it.status;b.className="st st-"+(STATUS[it.status]||"x");
-  a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));el.appendChild(a);});}
+  a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));list.appendChild(a);});}
 // Taalmodel via onze eigen server (/api/chat): Gemini, dan Gemma, dan Groq. De sleutels staan alleen op de server.
 async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system,user})});}catch(e){throw{code:"offline"};}
  let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider,"("+d.model+") in",d.ms,"ms");return d.text||"";}
@@ -394,5 +415,7 @@ mic.onclick=()=>{if(micState==="verwerkt")return;
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
-loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";loadClips();})
- .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";});
+loadAll().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";
+  setTimeout(()=>$("loader").classList.add("gone"),300);}) // even 100% laten zien, dan wegfaden naar het startscherm
+ .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";
+  window.berrieLaadFout&&window.berrieLaadFout("Het 3D-model van Berrie kon niet geladen worden. Controleer je internetverbinding en probeer het opnieuw.");});
