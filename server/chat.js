@@ -1,6 +1,6 @@
 // Gedeelde logica voor /api/chat: gebruikt door api/chat.js (Vercel) en door de middleware in vite.config.js (lokaal).
 // Sleutels komen uit `env` (process.env op Vercel, .env lokaal) en gaan nooit naar de browser.
-// Volgorde: Gemini Flash Lite -> Groq -> Gemma (zelfde Google-sleutel als Gemini).
+// Volgorde: Gemini 3.5 Flash Lite -> Gemini 3.1 Flash Lite -> Groq -> Gemma (Gemini en Gemma met dezelfde Google-sleutel).
 
 const MAX_SYSTEM = 12000; // de system prompt is nu ongeveer 7.500 tekens
 const MAX_USER = 16000;   // kennisbank-items + gesprek + opdracht; de vraag zelf is in de browser al begrensd op 600
@@ -42,7 +42,7 @@ async function viaGoogle(p, system, user) {
       generationConfig: {
         temperature: 0.4,
         responseMimeType: 'application/json',
-        thinkingConfig: { thinkingLevel: 'minimal' }, // zo min mogelijk "nadenken": sneller en minder tokens
+        thinkingConfig: { thinkingLevel: 'minimal' }, // laagste denkniveau (3.5 Flash Lite denkt standaard al niet; thinkingBudget: 0 geeft daar een 400)
       },
     },
     p.timeout,
@@ -61,8 +61,8 @@ async function viaGroq(p, system, user) {
       model: p.model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
       response_format: { type: 'json_object' },
-      temperature: 0.4,
-      reasoning_effort: 'low', // gpt-oss denkt eerst na; 'low' houdt het snel
+      temperature: 0.2,          // lager dan bij Gemini: Groq week vaker af van de kennisbank
+      reasoning_effort: 'medium', // gpt-oss denkt eerst na; 'medium' is nauwkeuriger dan 'low', iets trager
     },
     p.timeout,
   );
@@ -71,9 +71,12 @@ async function viaGroq(p, system, user) {
 
 function providers(env) {
   const lijst = [];
-  // Volgorde: Gemini (snel, maar soms 503 of traag) -> Groq (snel, lage tokenlimiet) -> Gemma (traag, laatste redmiddel).
-  if (env.GEMINI_API_KEY)
-    lijst.push({ name: 'gemini', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', timeout: 10000 });
+  // Volgorde: Gemini 3.5 Flash Lite -> Gemini 3.1 Flash Lite (zelfde sleutel, eigen limiet) -> Groq -> Gemma (traag, laatste redmiddel).
+  // Beide Flash Lite-modellen zijn soms overbelast (503) of traag; daarom elk maar 10 s.
+  if (env.GEMINI_API_KEY) {
+    lijst.push({ name: 'gemini-3.5', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', timeout: 10000 });
+    lijst.push({ name: 'gemini-3.1', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL_2 || 'gemini-3.1-flash-lite', timeout: 10000 });
+  }
   if (env.GROQ_API_KEY)
     lijst.push({ name: 'groq', call: viaGroq, key: env.GROQ_API_KEY, model: env.GROQ_MODEL || 'openai/gpt-oss-120b', timeout: 15000 });
   if (env.GEMINI_API_KEY)
@@ -99,13 +102,15 @@ export async function handleChat(input, ip, env) {
 
   // Op volgorde proberen; bij een fout, timeout, 429 of 503 de volgende.
   let laatsteFout = '';
+  const start = Date.now();
   for (const p of lijst) {
     const t = Date.now();
     try {
       const text = await p.call(p, system, user);
       if (!text.trim()) throw new Error('leeg antwoord');
-      console.info(`[chat] ${p.name} antwoordde in ${Date.now() - t} ms`);
-      return { status: 200, body: { text, provider: p.name } };
+      const ms = Date.now() - start; // totale wachttijd, inclusief mislukte eerdere modellen
+      console.info(`[chat] ${p.name} (${p.model}) antwoordde in ${Date.now() - t} ms, totaal ${ms} ms`);
+      return { status: 200, body: { text, provider: p.name, model: p.model, ms } };
     } catch (e) {
       laatsteFout = e.name === 'AbortError' ? 'timeout' : e.message;
       console.warn(`[chat] ${p.name} mislukt na ${Date.now() - t} ms:`, laatsteFout);

@@ -238,7 +238,7 @@ function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=t
   a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));el.appendChild(a);});}
 // Taalmodel via onze eigen server (/api/chat): Gemini, dan Gemma, dan Groq. De sleutels staan alleen op de server.
 async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system,user})});}catch(e){throw{code:"offline"};}
- let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider);return d.text||"";}
+ let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider,"("+d.model+") in",d.ms,"ms");return d.text||"";}
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
  if(items&&items.length){const s=document.createElement("div");s.className="msrc";renderSources(s,items);d.appendChild(s);}m.appendChild(d);m.scrollTop=m.scrollHeight;}
 let lastUser="";
