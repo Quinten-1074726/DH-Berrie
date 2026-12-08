@@ -4,8 +4,14 @@
 const MAX_TEXT = 1000; // één deel van een antwoord; Berrie spreekt meestal minder dan 300 tekens per deel
 const TIMEOUT_MS = 10000;
 
-// Stem per taal (uit `taal` in het antwoord van het model). Onbekende taal: de Nederlandse stem.
-const STEMMEN = { en: 'en-US-JennyNeural', de: 'de-DE-KatjaNeural', fr: 'fr-FR-DeniseNeural' };
+// Vaste lijst: alleen deze Nederlandse stemmen mag de browser kiezen (m = man, v = vrouw).
+const NL_STEMMEN = { 'nl-NL-MaartenNeural': 'm', 'nl-NL-FennaNeural': 'v', 'nl-NL-ColetteNeural': 'v' };
+// Andere talen (uit `taal` in het antwoord van het model): een stem van hetzelfde geslacht. Onbekende taal: de Nederlandse stem.
+const ANDERE_TALEN = {
+  en: { v: 'en-US-JennyNeural', m: 'en-US-GuyNeural' },
+  de: { v: 'de-DE-KatjaNeural', m: 'de-DE-ConradNeural' },
+  fr: { v: 'fr-FR-DeniseNeural', m: 'fr-FR-HenriNeural' },
+};
 
 // Eenvoudige limiet per IP, in het geheugen (zelfde opzet als in chat.js).
 const LIMIT = { perMinuut: 40, perDag: 800 };
@@ -27,6 +33,8 @@ export async function handleTts(input, ip, env) {
   const text = typeof input?.text === 'string' ? input.text.trim() : '';
   const taal = typeof input?.taal === 'string' ? input.taal.slice(0, 2).toLowerCase() : 'nl';
   if (!text) return { status: 400, body: { error: 'bad_request' } };
+  const gekozen = input?.stem == null || input.stem === '' ? null : input.stem;
+  if (gekozen !== null && !Object.hasOwn(NL_STEMMEN, gekozen)) return { status: 400, body: { error: 'bad_voice' } };
   if (text.length > MAX_TEXT) return { status: 413, body: { error: 'too_long' } };
   if (!env.AZURE_SPEECH_KEY || !env.AZURE_SPEECH_REGION) {
     console.warn('[tts] geen AZURE_SPEECH_KEY of AZURE_SPEECH_REGION ingesteld');
@@ -34,7 +42,8 @@ export async function handleTts(input, ip, env) {
   }
   if (teVaak(ip || 'onbekend')) return { status: 429, body: { error: 'rate_limited' } };
 
-  const stem = STEMMEN[taal] || env.AZURE_VOICE || 'nl-NL-FennaNeural';
+  const nlStem = gekozen || (Object.hasOwn(NL_STEMMEN, env.AZURE_VOICE || '') ? env.AZURE_VOICE : 'nl-NL-FennaNeural');
+  const stem = ANDERE_TALEN[taal]?.[NL_STEMMEN[nlStem]] || nlStem;
   const lang = stem.slice(0, 5); // bijv. "nl-NL" uit "nl-NL-FennaNeural"
   const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${xml(stem)}">${xml(text)}</voice></speak>`;
 

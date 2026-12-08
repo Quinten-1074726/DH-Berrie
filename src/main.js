@@ -157,14 +157,16 @@ function buildTL(text){const tl=[];let t=0,prev=" ";
   else if(c===" "){o=.04;d=30;}else if(",;:".includes(c)){o=0;d=150;}else if(".!?".includes(c)){o=0;d=300;}else if(!/[a-zëï]/.test(c)){o=0;d=0;}
   tl.push({ci,t,d,o,w});t+=d;prev=c;}return{tl,total:t};}
 let dict=null,curTTS=null,bVoices=[],tok=0,voiceKey=null;
-try{voiceKey=localStorage.getItem("zoet_voice2");}catch(e){}
+// Azure-stemmen bovenaan het stemmenmenu (de server accepteert alleen deze); standaard Fenna. De keuze wordt onthouden.
+const AZURE=[{stem:"nl-NL-MaartenNeural",label:"Maarten (man)"},{stem:"nl-NL-FennaNeural",label:"Fenna (vrouw)"},{stem:"nl-NL-ColetteNeural",label:"Colette (vrouw)"}],DEFAULT_VOICE="a:nl-NL-FennaNeural";
+try{voiceKey=localStorage.getItem("zoet_stem");}catch(e){}
 // hoe natuurlijk klinkt een browserstem? neurale/online stemmen eerst, Nederland voor België
 function vScore(v){const n=v.name.toLowerCase();let p=0;if(/natural|neural|online/.test(n))p+=100;if(/premium|enhanced|siri/.test(n))p+=70;if(/google/.test(n))p+=50;
  if(/fenna|maarten|colette|xander|ellen|claire/.test(n))p+=20;if(/compact|espeak|novelty/.test(n))p-=80;if(v.lang.toLowerCase().replace("_","-")==="nl-nl")p+=10;if(v.localService===false)p+=5;return p;}
 function loadBrowserVoices(){if(!("speechSynthesis"in window))return;bVoices=(speechSynthesis.getVoices()||[]).filter(v=>v.lang.toLowerCase().startsWith("nl")).sort((a,b)=>vScore(b)-vScore(a));}
-function voiceList(){const L=[{key:"azure",type:"a",label:"Azure (Fenna)"}];
+function voiceList(){const L=AZURE.map(x=>({key:"a:"+x.stem,type:"a",stem:x.stem,label:x.label}));
  bVoices.forEach(v=>L.push({key:"b:"+v.name,type:"b",v,label:v.name.replace(/^Microsoft |\s*\(.*\)|^Google /g,"").trim()||v.name}));return L;}
-function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x=>x.key===voiceKey)||L[0];}
+function curVoice(){const L=voiceList();if(!L.length)return null;return L.find(x=>x.key===voiceKey)||L.find(x=>x.key===DEFAULT_VOICE)||L[0];}
 if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschanged=loadBrowserVoices;}
 const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
 function startTL(text,isTts){TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
@@ -181,7 +183,7 @@ function speakBrowser(text,my,done,taal){
  setTimeout(()=>{if(my===tok)speechSynthesis.speak(u);},60);}
 // Azure-stem: per deel een MP3 van /api/tts. Lukt dat niet, dan geeft fetchTTS null en spreekt de browserstem dat deel.
 const player=new Audio();let curAudio=null;
-async function fetchTTS(text,taal){try{const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,taal})});
+async function fetchTTS(text,taal,stem){try{const r=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text,taal,stem})});
  if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.blob();if(!b.size)throw new Error("lege audio");return URL.createObjectURL(b);}
  catch(e){console.warn("Berrie: Azure-stem niet beschikbaar, browserstem als terugval.",e.message||e);return null;}}
 function stopAudio(){const a=curAudio;if(!a)return;curAudio=null;a.onplay=a.ontimeupdate=a.onloadedmetadata=a.onended=a.onerror=null;try{a.pause();}catch(e){}}
@@ -200,7 +202,7 @@ function perform(parts){const my=++tok;let i=0;
   const gname=GESTURE[x.gebaar]||(changed?"point":(x.mood==="excited"&&Math.random()<.5?"happy":null));if(gname)gesture(gname);};
  const cv=curVoice();
  if(cv&&cv.type==="a"){stopAudio();try{speechSynthesis.cancel();}catch(e){}talking=false;TL=null;curTTS={my};updateBase();
-  const say=k=>clean(parts[k].tekst)||parts[k].tekst,get=k=>parts[k]?fetchTTS(say(k),parts[k].taal):Promise.resolve(null);
+  const say=k=>clean(parts[k].tekst)||parts[k].tekst,get=k=>parts[k]?fetchTTS(say(k),parts[k].taal,cv.stem):Promise.resolve(null);
   let pending=get(0);
   const nextA=async()=>{if(my!==tok)return;if(i>=parts.length){curTTS=null;updateCtl();return;}
    const k=i;show(k);const url=await pending;
@@ -249,7 +251,9 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
  try{if(text.length>600)throw{code:"too_long"};const txt=await askModel(SYSTEM,"KENNISBANK-ITEMS VOOR DEZE VRAAG (alleen dit mag je als feitelijke basis gebruiken; gecontroleerd op "+KB[0].gecontroleerd+"):\n"+kennis+
   "\n\nGESPREK TOT NU TOE (alleen deze sessie):\n"+history.slice(-12).join("\n")+
   "\n\nOPDRACHT: antwoord als Berrie op de laatste regel van de gebruiker. Geef ALLEEN JSON zonder uitleg of backticks, in deze vorm: {\"taal\":\"nl\",\"delen\":[{\"tekst\":\"...\",\"mood\":\"happy|excited|surprised|sad|think|wink\",\"scene\":\"verleden|heden|toekomst\",\"gebaar\":\"zwaai|wijs|schouders|blij|knik|geen\"}],\"bronnen\":[\"id\"]}. "+
-  "Wees kort: meestal 1 deel, hooguit 2, samen 1 tot 3 korte zinnen en maximaal ongeveer 50 woorden (alleen bij een uitdrukkelijke vraag om meer uitleg hooguit 5 zinnen). Geen inleiding, geen herhaling van de vraag, geen samenvatting, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
+  "Lengte: bij een gewone vraag 2 tot 4 zinnen, samen ongeveer 40 tot 90 woorden; bij een uitdrukkelijke vraag om uitleg of meer details maximaal 6 zinnen, ongeveer 120 woorden; een groet of ja/nee-vraag kort. Verdeel dat over 1 tot 3 delen (meestal 1 of 2). "+
+  "Opbouw: eerst het directe antwoord, dan 1 of 2 concrete details uit de kennisbank-items hierboven (een getal, jaartal, plek of naam), en waar het past een korte afsluiter: wat nog onzeker is, waar je meer vindt, of een vervolgvraag (niet elke keer). "+
+  "Geen inleiding, geen herhaling van de vraag, geen samenvatting, geen opsommingen, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
   "Gebaar: zwaai bij begroeten of afscheid, wijs als je naar een plek in het gebied verwijst, schouders als iets onbekend of nog niet besloten is, blij bij goed nieuws, knik bij instemmen, anders geen. "+
   "Zet in bronnen de id's van de kennisbank-items waarop je feitelijke uitspraken rusten; laat bronnen leeg als je geen feiten noemt. taal is de taalcode van je antwoord. "+
   "Taal: antwoord in de taal waarin de laatste vraag van de gebruiker gesteld is (een Engelse vraag krijgt een Engels antwoord met taal \"en\", een Duitse vraag een Duits antwoord met \"de\"); is de vraag Nederlands of onduidelijk, antwoord dan in het Nederlands."+
@@ -276,25 +280,35 @@ function togglePause(){if(!canPause())return;
  else{if(curAudio)curAudio.play().catch(()=>{});else try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
  updateCtl();}
 $("stopBtn").addEventListener("click",stopAll);$("pauseBtn").addEventListener("click",togglePause);
-addEventListener("keydown",e=>{if(e.key==="Escape"&&(talking||busy||paused||curTTS))stopAll();});
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("voiceMenu").hidden){showMenu(false);$("voice").focus();return;}if(talking||busy||paused||curTTS)stopAll();});
 
 // ===== Bediening =====
 $("bar").addEventListener("submit",e=>{e.preventDefault();const t=$("inp").value.trim();if(!t)return;$("inp").value="";reply(t);});
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{const s=+b.dataset.s;setScene(s);reply(["Vertel me over het verleden van ’t Zoet.","Wat gebeurt er nu in ’t Zoet?","Wat is er gepland voor de toekomst van ’t Zoet?"][s]);});
 document.querySelectorAll("#starters button").forEach((b,i)=>b.onclick=()=>{const sc=[2,1,0,-1][i];if(sc>=0)setScene(sc);reply(b.textContent);});
+// Panelen: standaard dicht, er staat er maar één tegelijk open (ook het stemmenmenu telt mee).
 function openPanel(id,btn,on){$(id).classList.toggle("open",on);$(btn).setAttribute("aria-pressed",String(on));}
-$("aboutBtn").onclick=()=>{const on=!$("about").classList.contains("open");openPanel("about","aboutBtn",on);if(on)openPanel("log","logBtn",false);};
-$("aboutClose").onclick=()=>openPanel("about","aboutBtn",false);
+function showPanel(which){openPanel("about","aboutBtn",which==="about");openPanel("log","logBtn",which==="log");if(which)showMenu(false);}
+$("aboutBtn").onclick=()=>showPanel($("about").classList.contains("open")?null:"about");
+$("aboutClose").onclick=()=>showPanel(null);
 $("kbDate").textContent=new Date(KB[0].gecontroleerd).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"});$("kbCount").textContent=KB.length;
 {const L=$("kbList");KB.forEach(it=>{const d=document.createElement("div");d.className="kb";const b=document.createElement("b");b.textContent=it.onderwerp;const p=document.createElement("p");p.textContent=it.tekst;
  const m=document.createElement("div");m.className="meta";const st=document.createElement("span");st.className="st st-"+(STATUS[it.status]||"x");st.textContent=it.status;m.appendChild(st);
  const src=document.createElement(it.bronlink&&/^https:\/\//.test(it.bronlink)?"a":"span");if(src.tagName==="A"){src.href=it.bronlink;src.target="_blank";src.rel="noopener";}src.textContent=it.bronorganisatie+(it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"");m.appendChild(src);
  d.append(b,p,m);L.appendChild(d);});}
-$("logBtn").onclick=()=>{if(!$("log").classList.contains("open"))openPanel("about","aboutBtn",false);const o=$("log").classList.toggle("open");$("logBtn").setAttribute("aria-pressed",String(o));};
-$("logClose").onclick=()=>{$("log").classList.remove("open");$("logBtn").setAttribute("aria-pressed","false");};
-$("voice").onclick=()=>{loadBrowserVoices();const L=voiceList();if(!L.length){$("capText").textContent="Er is geen Nederlandse stem op dit apparaat gevonden.";return;}
- const i=L.findIndex(x=>x.key===(curVoice()||{}).key),nx=L[(i+1)%L.length];voiceKey=nx.key;try{localStorage.setItem("zoet_voice2",voiceKey);}catch(e){}
- perform([{tekst:"Hoi, zo klink ik nu. Wat vind je ervan?",mood:"wink"}]);setTimeout(()=>{$("status").textContent="Stem: "+nx.label;},50);};
+$("logBtn").onclick=()=>showPanel($("log").classList.contains("open")?null:"log");
+$("logClose").onclick=()=>showPanel(null);
+// Stemmenmenu (golfjes-icoon): Azure-stemmen, daarna de Nederlandse browserstemmen.
+function showMenu(on){const m=$("voiceMenu");m.hidden=!on;$("voice").setAttribute("aria-expanded",String(on));$("voice").setAttribute("aria-pressed",String(on));
+ if(!on)return;showPanel(null);loadBrowserVoices();const L=voiceList(),cur=(curVoice()||{}).key;m.textContent="";
+ const group=(title,items)=>{if(!items.length)return;const h=document.createElement("h4");h.textContent=title;m.appendChild(h);
+  items.forEach(x=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","menuitemradio");b.setAttribute("aria-checked",String(x.key===cur));b.textContent=x.label;b.onclick=()=>pickVoice(x);m.appendChild(b);});};
+ group("Azure-stemmen",L.filter(x=>x.type==="a"));group("Stemmen van je browser",L.filter(x=>x.type==="b"));
+ (m.querySelector("[aria-checked=true]")||m.querySelector("button")).focus();}
+function pickVoice(x){voiceKey=x.key;try{localStorage.setItem("zoet_stem",voiceKey);}catch(e){}showMenu(false);
+ perform([{tekst:"Hoi, zo klink ik nu. Wat vind je ervan?",mood:"wink"}]);setTimeout(()=>{$("status").textContent="Stem: "+x.label;},50);}
+$("voice").onclick=e=>{e.stopPropagation();showMenu($("voiceMenu").hidden);};
+addEventListener("pointerdown",e=>{if(!$("voiceMenu").hidden&&!$("voiceMenu").contains(e.target)&&!$("voice").contains(e.target))showMenu(false);});
 // praten: tik om te beginnen, tik nog eens om te versturen
 let listening=false,heard="",partial="";const mic=$("mic");mic.style.display="none";
 function micUI(on){listening=on;mic.classList.toggle("on",on);mic.setAttribute("aria-label",on?"Klaar met praten":"Praten");if(on)setStatus("Luistert",true);else if(!busy&&!talking)setStatus("Klaar",false);}

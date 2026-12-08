@@ -34,7 +34,7 @@
   <button type="button" data-s="0" aria-pressed="false">Verleden</button><button type="button" data-s="1" aria-pressed="true">Heden</button><button type="button" data-s="2" aria-pressed="false">Toekomst</button>
  </nav>
  <div class="tools">
-  <button type="button" class="iconbtn opt" id="voice" title="Andere stem" aria-label="Andere stem kiezen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
+  <button type="button" class="iconbtn opt" id="voice" title="Stem kiezen" aria-label="Stem kiezen" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg></button>
   <button type="button" class="iconbtn" id="aboutBtn" title="Over Berrie" aria-label="Over Berrie" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></svg></button>
   <button type="button" class="iconbtn" id="logBtn" title="Gesprek" aria-label="Gesprek tonen" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/></svg></button>
  </div>
@@ -57,6 +57,7 @@
   <li>Het zoeken in de kennisbank gaat op trefwoorden, niet op betekenis: een vraag met andere woorden vindt soms minder.</li></ul>
  <h3>Kennisbank (<span id="kbCount"></span> items)</h3><div id="kbList"></div>
 </div></aside>
+<div id="voiceMenu" class="card" role="menu" aria-label="Stem kiezen" hidden></div>
 <section id="dock" aria-label="Praat met Berrie">
  <div id="starters" role="group" aria-label="Gesprekstarters"><button type="button">Wat komt hier straks?</button><button type="button">Wat is hier nu te doen?</button><button type="button">Hoe is ’t Zoet ontstaan?</button><button type="button">Hoe kan ik meedenken?</button></div>
  <div id="caption" class="card" aria-live="polite"><div class="who"><span class="dot" id="dot"></span>Berrie<span id="status">Klaar</span><span id="ctl"><button type="button" id="pauseBtn" hidden aria-label="Pauzeer"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Pauze</span></button><button type="button" id="stopBtn" hidden aria-label="Stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button></span></div><div id="capText">…</div><div id="sources" hidden></div></div>
