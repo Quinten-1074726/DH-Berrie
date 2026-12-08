@@ -119,7 +119,7 @@ function drawLid(o,amt){const g=o.g,{cx,cy,hw:GW,hh:GH}=o.grid,W=o.c.width,H=o.c
  g.strokeStyle="#3a0a10";g.lineWidth=Math.max(2,W*.03);g.beginPath();g.moveTo(X-RX,edge-RY*.18);g.quadraticCurveTo(X,edge+RY*.22,X+RX,edge-RY*.18);g.stroke();g.restore();}
 
 // ===== Toestand =====
-let paused=false,pauseAt=0,mood="happy",moodT=0,talking=false,busy=false,sample=null,history=[],TL=null,tlStart=0,spd=1,ti=0,lastB=null,mO=0,mW=1,blinkT=-1e9,nextBlink=2500,started=false;
+let paused=false,pauseAt=0,mood="happy",moodT=0,talking=false,busy=false,history=[],TL=null,tlStart=0,spd=1,ti=0,lastB=null,mO=0,mW=1,blinkT=-1e9,nextBlink=2500,started=false;
 const LID={happy:0,excited:0,surprised:0,sad:.38,wink:0,think:.22};let lidS=0,wink=0;
 const ptr={x:0,y:0};addEventListener("pointermove",e=>{ptr.x=Math.max(-1,Math.min(1,e.clientX/innerWidth*2-1));ptr.y=Math.max(-1,Math.min(1,1-e.clientY/innerHeight*2));});
 function setMood(m){mood=LID[m]!==undefined?m:"happy";moodT=performance.now();if(m==="wink")wink=performance.now();}
@@ -216,8 +216,9 @@ function renderSources(el,items){el.textContent="";if(!items.length){el.hidden=t
   if(a.tagName==="A"){a.href=it.bronlink;a.target="_blank";a.rel="noopener";}
   const b=document.createElement("b");b.textContent=STATUS[it.status]||it.status;b.className="st st-"+(STATUS[it.status]||"x");
   a.append(b,document.createTextNode(" "+it.brontitel+" · "+it.bronorganisatie+(it.publicatiedatum&&it.publicatiedatum!=="onbekend"?", "+it.publicatiedatum:"")));el.appendChild(a);});}
-async function askModel(prompt){if(!sample){try{sample=await claude.use("sample");}catch(e){sample=null;}}if(!sample)throw{code:"unavailable"};
- const r=await sample(prompt,{cache:false,modelTier:"quick"});return r.text||"";}
+// Taalmodel via onze eigen server (/api/chat): Mistral, met Groq als reserve. De sleutels staan alleen op de server.
+async function askModel(system,user){let r;try{r=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system,user})});}catch(e){throw{code:"offline"};}
+ let d={};try{d=await r.json();}catch(e){}if(!r.ok)throw{code:d.error||"unavailable"};console.info("Berrie: antwoord van",d.provider);return d.text||"";}
 function addMsg(who,text,items){const m=$("msgs"),e=m.querySelector(".empty");if(e)e.remove();const d=document.createElement("div");d.className="m "+(who==="u"?"u":"a");d.textContent=text;
  if(items&&items.length){const s=document.createElement("div");s.className="msrc";renderSources(s,items);d.appendChild(s);}m.appendChild(d);m.scrollTop=m.scrollHeight;}
 let lastUser="";
@@ -226,14 +227,14 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
  const sceneOn=[0,1,2].find(i=>$("bg"+i).classList.contains("on"));
  const items=retrieve(text+" "+lastUser,SC[sceneOn]);lastUser=text;
  const kennis=items.map(i=>"["+i.id+"] "+i.onderwerp+" (status: "+i.status+"; bron: "+i.bronorganisatie+", "+i.brontitel+", "+i.publicatiedatum+"; gebied: "+i.gebied+")\n"+i.tekst).join("\n\n");
- try{const txt=await askModel(SYSTEM+"\n\nKENNISBANK-ITEMS VOOR DEZE VRAAG (alleen dit mag je als feitelijke basis gebruiken; gecontroleerd op "+KB[0].gecontroleerd+"):\n"+kennis+
+ try{if(text.length>600)throw{code:"too_long"};const txt=await askModel(SYSTEM,"KENNISBANK-ITEMS VOOR DEZE VRAAG (alleen dit mag je als feitelijke basis gebruiken; gecontroleerd op "+KB[0].gecontroleerd+"):\n"+kennis+
   "\n\nGESPREK TOT NU TOE (alleen deze sessie):\n"+history.slice(-12).join("\n")+
   "\n\nOPDRACHT: antwoord als Berrie op de laatste regel van de gebruiker. Geef ALLEEN JSON zonder uitleg of backticks, in deze vorm: {\"taal\":\"nl\",\"delen\":[{\"tekst\":\"...\",\"mood\":\"happy|excited|surprised|sad|think|wink\",\"scene\":\"verleden|heden|toekomst\",\"gebaar\":\"zwaai|wijs|schouders|blij|knik|geen\"}],\"bronnen\":[\"id\"]}. "+
   "Wees kort: meestal 1 deel, hooguit 2, samen 1 tot 3 korte zinnen en maximaal ongeveer 50 woorden (alleen bij een uitdrukkelijke vraag om meer uitleg hooguit 5 zinnen). Geen inleiding, geen herhaling van de vraag, geen samenvatting, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
   "Gebaar: zwaai bij begroeten of afscheid, wijs als je naar een plek in het gebied verwijst, schouders als iets onbekend of nog niet besloten is, blij bij goed nieuws, knik bij instemmen, anders geen. "+
   "Zet in bronnen de id's van de kennisbank-items waarop je feitelijke uitspraken rusten; laat bronnen leeg als je geen feiten noemt. taal is de taalcode van je antwoord.");
   const m=txt.match(/\{[\s\S]*\}/);try{out=m?JSON.parse(m[0]):null;}catch(e2){out=null;}if(!out)out={delen:[{tekst:txt.trim()||"Daar moest ik even over nadenken. Vraag je het nog een keer?",mood:"think"}]};}
- catch(e){out={delen:[{tekst:e&&e.code==="rate_limited"?"Ik krijg nu veel vragen tegelijk. Probeer het over een minuutje nog eens.":"Ik kan nu even niet antwoorden. Sta toe dat deze pagina Claude iets mag vragen, en probeer het opnieuw.",mood:"sad",gebaar:"schouders"}],bronnen:[]};}
+ catch(e){out={delen:[{tekst:e&&e.code==="rate_limited"?"Ik krijg nu veel vragen tegelijk. Probeer het over een minuutje nog eens.":e&&e.code==="too_long"?"Dat is een lange vraag. Kun je hem wat korter stellen?":"Ik kan nu even niet antwoorden. Probeer het over een momentje opnieuw.",mood:"sad",gebaar:"schouders"}],bronnen:[]};}
  let parts=(out.delen||[]).filter(x=>x&&typeof x.tekst==="string"&&x.tekst.trim());parts=parts.slice(0,3);if(!parts.length)parts=[{tekst:"Dat weet ik even niet. Vraag je het nog een keer?",mood:"think",gebaar:"schouders"}];
  const taal=typeof out.taal==="string"&&/^[a-z]{2}(-[A-Za-z]{2})?$/.test(out.taal)?out.taal:"nl";parts.forEach(p=>p.taal=taal);
  const src=sourceList(Array.isArray(out.bronnen)?out.bronnen.filter(id=>items.some(i=>i.id===id)):[]);
@@ -290,7 +291,7 @@ if(typeof claude!=="undefined"&&claude.use){
   d.onPartial(({text})=>{partial=text||"";$("inp").value=(heard+" "+partial).trim();});
   d.onFinal(({text})=>{heard=(heard+" "+(text||"")).trim();partial="";$("inp").value=heard;});
   d.onState(({state})=>{if(state==="idle"&&listening){micUI(false);sendHeard();}});}).catch(()=>{});
- claude.use("sample").then(s=>{sample=s;}).catch(()=>{});}
+}
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
