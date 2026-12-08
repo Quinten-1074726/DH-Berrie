@@ -1,6 +1,6 @@
 // Gedeelde logica voor /api/chat: gebruikt door api/chat.js (Vercel) en door de middleware in vite.config.js (lokaal).
 // Sleutels komen uit `env` (process.env op Vercel, .env lokaal) en gaan nooit naar de browser.
-// Volgorde: Gemini 3.5 Flash Lite -> Gemini 3.1 Flash Lite -> Groq -> Gemma (Gemini en Gemma met dezelfde Google-sleutel).
+// Volgorde: Gemini 3.5 Flash Lite -> Groq -> Gemma (Gemini en Gemma met dezelfde Google-sleutel).
 
 const MAX_SYSTEM = 12000; // de system prompt is nu ongeveer 7.500 tekens
 const MAX_USER = 16000;   // kennisbank-items + gesprek + opdracht; de vraag zelf is in de browser al begrensd op 600
@@ -71,12 +71,10 @@ async function viaGroq(p, system, user) {
 
 function providers(env) {
   const lijst = [];
-  // Volgorde: Gemini 3.5 Flash Lite -> Gemini 3.1 Flash Lite (zelfde sleutel, eigen limiet) -> Groq -> Gemma (traag, laatste redmiddel).
-  // Beide Flash Lite-modellen zijn soms overbelast (503) of traag; daarom elk maar 10 s.
-  if (env.GEMINI_API_KEY) {
-    lijst.push({ name: 'gemini-3.5', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', timeout: 10000 });
-    lijst.push({ name: 'gemini-3.1', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL_2 || 'gemini-3.1-flash-lite', timeout: 10000 });
-  }
+  // Volgorde: Gemini 3.5 Flash Lite (8 s; soms overbelast of traag) -> Groq -> Gemma (traag, laatste redmiddel).
+  // GEMINI_MODEL_2 (gemini-3.1-flash-lite) wordt bewust niet gebruikt: in tests alleen 503's en timeouts.
+  if (env.GEMINI_API_KEY)
+    lijst.push({ name: 'gemini', call: viaGoogle, key: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite', timeout: 8000 });
   if (env.GROQ_API_KEY)
     lijst.push({ name: 'groq', call: viaGroq, key: env.GROQ_API_KEY, model: env.GROQ_MODEL || 'openai/gpt-oss-120b', timeout: 15000 });
   if (env.GEMINI_API_KEY)
