@@ -108,4 +108,4 @@ De limieten per IP (vragen, stem, spraak) worden in het geheugen van de functie 
 - [Vite](https://vite.dev/) en [Vercel](https://vercel.com/)
 - Taalmodellen van [Google AI Studio](https://aistudio.google.com/) (Gemini, Gemma) en [Groq](https://groq.com/), spraakherkenning met Groq Whisper, stemmen van [Azure Speech](https://azure.microsoft.com/products/ai-services/ai-speech)
 
-Gemaakt door Quinten van der Vlies voor de minor Digital Humans.
+Gemaakt door Team 11 voor de minor Digital Humans.
