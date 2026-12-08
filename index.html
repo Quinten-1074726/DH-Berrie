@@ -49,7 +49,7 @@
   <li>Bij elke vraag zoekt de pagina de best passende items uit de kennisbank en geeft alleen die mee als feitelijke basis.</li>
   <li>Onder elk antwoord staan de gebruikte bronnen, met status en datum.</li>
   <li>Berrie onthoudt het gesprek zolang deze pagina open is.</li>
-  <li>Spraak: praten via de microfoon in browsers die spraakherkenning ondersteunen, zoals Chrome, Edge en Safari. Die herkenning doet je browser zelf; afhankelijk van de browser gaat je stem daarvoor naar Google, Microsoft of Apple. Voorlezen met een stem van Azure Speech (Microsoft) of, als die niet lukt, met een stem van je browser.</li></ul>
+  <li>Spraak: tik op de microfoon en stel je vraag. Je opname wordt omgezet naar tekst door Groq (Whisper); deze website slaat het geluid niet op. Lukt dat niet, dan probeert je browser het zelf (Chrome, Edge of Safari), en dan kan je stem naar Google, Microsoft of Apple gaan. Voorlezen met een stem van Azure Speech (Microsoft) of, als die niet lukt, met een stem van je browser.</li></ul>
  <h3>Wat (nog) niet</h3><ul class="no">
   <li>Geen live koppeling met websites, databases of systemen van de gemeente: de kennis is een vaste selectie, laatst gecontroleerd op <span id="kbDate"></span>.</li>
   <li>Deze website slaat je gesprek niet op en stuurt niets door naar de gemeente. Ideeën of meldingen geef je zelf door via crossmarkbreda.nl of breda.nl/contact.</li>
@@ -62,7 +62,7 @@
  <div id="starters" role="group" aria-label="Gesprekstarters"><button type="button">Wat komt hier straks?</button><button type="button">Wat is hier nu te doen?</button><button type="button">Hoe is ’t Zoet ontstaan?</button><button type="button">Hoe kan ik meedenken?</button></div>
  <div id="caption" class="card" aria-live="polite"><div class="who"><span class="dot" id="dot"></span>Berrie<span id="status">Klaar</span><span id="ctl"><button type="button" id="pauseBtn" hidden aria-label="Pauzeer"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Pauze</span></button><button type="button" id="stopBtn" hidden aria-label="Stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span>Stop</span></button></span></div><div id="capText">…</div><div id="sources" hidden></div></div>
  <form id="bar" class="card">
-  <button type="button" id="mic" aria-label="Praten" title="Tik om te praten, tik nog eens om te versturen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+  <button type="button" id="mic" aria-label="Praten" title="Tik om te praten, tik nog eens om te versturen (maximaal 30 seconden)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   <label for="inp" class="sr">Typ je vraag</label><input id="inp" autocomplete="off" maxlength="600" placeholder="Typ een vraag over ’t Zoet…">
 
 <!-- three.js r128 en loaders van de CDN: gewone scripttags, vóór onze eigen code -->

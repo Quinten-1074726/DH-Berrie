@@ -254,6 +254,7 @@ async function reply(text){if(busy)return;busy=true;const myR=++tok;paused=false
   "Lengte: bij een gewone vraag 2 tot 4 zinnen, samen ongeveer 40 tot 90 woorden; bij een uitdrukkelijke vraag om uitleg of meer details maximaal 6 zinnen, ongeveer 120 woorden; een groet of ja/nee-vraag kort. Verdeel dat over 1 tot 3 delen (meestal 1 of 2). "+
   "Opbouw: eerst het directe antwoord, dan 1 of 2 concrete details uit de kennisbank-items hierboven (een getal, jaartal, plek of naam), en waar het past een korte afsluiter: wat nog onzeker is, waar je meer vindt, of een vervolgvraag (niet elke keer). "+
   "Neem jaartallen, aantallen en de status (besluit, ambitie, voorstel) precies over uit de kennisbank; maak een besluit niet tot iets dat al gebeurt. "+
+  "Vul bronnen altijd in met de id's van de gebruikte kennisbank-items zodra het antwoord feiten uit de kennisbank noemt, ook als het antwoord in een andere taal is. "+
   "Let op de tijd: wat volgens de kennisbank in het verleden gebeurde of bestond, beschrijf je in de verleden tijd met het jaartal; maak van een aankondiging of besluit geen voltooide gebeurtenis. "+
   "Geen inleiding, geen herhaling van de vraag, geen samenvatting, geen opsommingen, zonder links of bronnamen in de tekst. Kies per deel een passende emotie: rustig (think of sad) bij zorgen of negatieve ervaringen. Voeg scene alleen toe als het deel over het verleden, heden of de toekomst van ’t Zoet gaat. "+
   "Gebaar: zwaai bij begroeten of afscheid, wijs als je naar een plek in het gebied verwijst, schouders als iets onbekend of nog niet besloten is, blij bij goed nieuws, knik bij instemmen, anders geen. "+
@@ -282,7 +283,7 @@ function togglePause(){if(!canPause())return;
  else{if(curAudio)curAudio.play().catch(()=>{});else try{speechSynthesis.resume();}catch(e){}tlStart+=performance.now()-pauseAt;paused=false;setStatus("Praat",true);}
  updateCtl();}
 $("stopBtn").addEventListener("click",stopAll);$("pauseBtn").addEventListener("click",togglePause);
-addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("voiceMenu").hidden){showMenu(false);$("voice").focus();return;}if(talking||busy||paused||curTTS)stopAll();});
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("voiceMenu").hidden){showMenu(false);$("voice").focus();return;}if(micState==="luistert"){cancelMic();return;}if(talking||busy||paused||curTTS)stopAll();});
 
 // ===== Bediening =====
 $("bar").addEventListener("submit",e=>{e.preventDefault();const t=$("inp").value.trim();if(!t)return;$("inp").value="";reply(t);});
@@ -311,30 +312,87 @@ function pickVoice(x){voiceKey=x.key;try{localStorage.setItem("zoet_stem",voiceK
  perform([{tekst:"Hoi, zo klink ik nu. Wat vind je ervan?",mood:"wink"}]);setTimeout(()=>{$("status").textContent="Stem: "+x.label;},50);}
 $("voice").onclick=e=>{e.stopPropagation();showMenu($("voiceMenu").hidden);};
 addEventListener("pointerdown",e=>{if(!$("voiceMenu").hidden&&!$("voiceMenu").contains(e.target)&&!$("voice").contains(e.target))showMenu(false);});
-// praten: tik om te beginnen, tik nog eens om te versturen
-// Spraakherkenning van de browser (Web Speech API). Niet ondersteund (bijv. Firefox): microfoonknop verborgen, typen kan altijd.
+// ===== Praten: tik om te beginnen, tik nog eens om te versturen =====
+// Standaard: opnemen met MediaRecorder (max. 30 s) en omzetten met Groq Whisper via /api/stt.
+// Lukt Whisper niet (geen opname mogelijk, of de server/het netwerk faalt), dan de spraakherkenning van de browser (Web Speech API).
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let listening=false,heard="",partial="",rec=null;const mic=$("mic");mic.style.display=SR?"":"none";
-function micUI(on){listening=on;mic.classList.toggle("on",on);mic.setAttribute("aria-label",on?"Klaar met praten":"Praten");if(on)setStatus("Luistert",true);else if(!busy&&!talking)setStatus("Klaar",false);}
-function sendHeard(){const t=(heard+" "+partial).replace(/\s+/g," ").trim();heard="";partial="";$("inp").value="";if(t)reply(t);}
-mic.onclick=()=>{if(!SR)return;
- // tweede tik: stoppen; onend verstuurt wat er gehoord is
- if(listening){try{rec.stop();}catch(e){micUI(false);sendHeard();}return;}
- tok++;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();heard="";partial="";
+const CAN_REC=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+const MAX_REC_MS=30000,mic=$("mic"),inp=$("inp"),PH_REST="Tik op de microfoon en stel je vraag";
+let useWhisper=CAN_REC,micState="rust",micCancel=false,heard="",partial="",rec=null,recorder=null,recTimer=0;
+mic.style.display=(CAN_REC||SR)?"":"none";if(CAN_REC||SR)inp.placeholder=PH_REST;
+const MIC_MSG={
+ toestemming:"Ik mag de microfoon niet gebruiken. Sta de microfoon toe in je browser (via het slotje naast het adres) of typ je vraag.",
+ geenmic:"Ik vind geen microfoon. Sluit er een aan of typ je vraag hieronder.",
+ bezet:"De microfoon wordt al door een ander programma gebruikt. Sluit dat programma of typ je vraag.",
+ verbindingProbeer:"Ik kan de spraakdienst nu niet bereiken. Tik nog eens op de microfoon om het via je browser te proberen, of typ je vraag.",
+ verbinding:"Ik kan de spraakdienst nu niet bereiken. Typ je vraag hieronder.",
+ niets:"Ik hoorde niets. Tik op de microfoon en probeer het nog eens, of typ je vraag.",
+ druk:"Er wordt nu veel gepraat. Probeer het over een minuutje nog eens, of typ je vraag.",
+ anders:"De microfoon startte niet. Probeer het nog eens of typ je vraag."};
+function micError(code,msg){console.warn("Berrie: microfoonfout",code);$("capText").textContent=msg;}
+// drie standen: rust (rood), luistert (groen met pulserende ring), verwerkt ("Even denken…")
+function micUI(s){micState=s;const on=s==="luistert",bz=s==="verwerkt";
+ mic.classList.toggle("on",on);mic.classList.toggle("busy",bz);mic.setAttribute("aria-busy",String(bz));
+ mic.setAttribute("aria-label",on?"Klaar met praten, versturen":bz?"Even denken":"Praten");
+ inp.placeholder=on?"Luistert… tik om te versturen":bz?"Even denken…":PH_REST;
+ if(on)setStatus("Luistert… tik om te versturen",true);else if(bz)setStatus("Even denken…",true);else if(!busy&&!talking)setStatus("Klaar",false);}
+function stopSpeaking(){tok++;paused=false;stopAudio();curTTS=null;try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}talking=false;TL=null;updateBase();}
+function sendHeard(){const t=(heard+" "+partial).replace(/\s+/g," ").trim();heard="";partial="";inp.value="";if(t)reply(t);}
+// opname -> base64 -> /api/stt -> { text } of { error }
+async function transcribe(blob){
+ try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(",")[1]||"");fr.onerror=()=>no(fr.error);fr.readAsDataURL(blob);});
+  const r=await fetch("/api/stt",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({audio:b64,type:blob.type})});
+  let d={};try{d=await r.json();}catch(e){}
+  if(!r.ok)return{error:d.error||"http-"+r.status};
+  const text=String(d.text||"").trim();return text?{text}:{error:"leeg"};}
+ catch(e){return{error:"offline"};}}
+async function startWhisper(){micCancel=false;$("capText").textContent="Even de microfoon aanzetten…";
+ let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
+ catch(e){const n=(e&&e.name)||"onbekend";micUI("rust");
+  micError(n,n==="NotAllowedError"||n==="SecurityError"?MIC_MSG.toestemming:n==="NotFoundError"||n==="OverconstrainedError"?MIC_MSG.geenmic:n==="NotReadableError"?MIC_MSG.bezet:MIC_MSG.anders);return;}
+ const type=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"].find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+ let r;try{r=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:64000});}
+ catch(e){stream.getTracks().forEach(t=>t.stop());micUI("rust");micError((e&&e.name)||"recorder",MIC_MSG.anders);return;}
+ const parts=[],t0=performance.now();recorder=r;
+ r.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
+ r.onstop=async()=>{clearTimeout(recTimer);stream.getTracks().forEach(t=>t.stop());recorder=null;
+  if(micCancel){micUI("rust");return;}
+  const blob=new Blob(parts,{type:r.mimeType||type||"audio/webm"});
+  if(performance.now()-t0<600||blob.size<1000){micUI("rust");micError("te-kort",MIC_MSG.niets);return;}
+  micUI("verwerkt");$("capText").textContent="Even denken…";
+  const res=await transcribe(blob);micUI("rust");
+  if(res.text)reply(res.text);
+  else if(res.error==="leeg")micError("niets-gehoord",MIC_MSG.niets);
+  else if(res.error==="rate_limited")micError("stt-rate_limited",MIC_MSG.druk);
+  else if(SR){useWhisper=false;micError("stt-"+res.error,MIC_MSG.verbindingProbeer);} // volgende tik: browserherkenning
+  else micError("stt-"+res.error,MIC_MSG.verbinding);};
+ r.start();recTimer=setTimeout(()=>{if(r.state==="recording")r.stop();},MAX_REC_MS); // na 30 s vanzelf versturen
+ micUI("luistert");$("capText").textContent="Ik luister… tik op de microfoon om te versturen.";}
+// terugval: spraakherkenning van de browser (Chrome stuurt het geluid naar Google; kan "network" geven)
+function startBrowserSR(){micCancel=false;heard="";partial="";
  const r=new SR();rec=r;let failed=false;
  r.lang="nl-NL";r.interimResults=true;r.continuous=true; // tussenresultaten tonen; blijven luisteren tot de tweede tik
  r.onresult=e=>{if(rec!==r)return;let tmp="";for(let k=e.resultIndex;k<e.results.length;k++){const x=e.results[k];if(x.isFinal)heard=(heard+" "+x[0].transcript).trim();else tmp+=x[0].transcript;}
-  partial=tmp;$("inp").value=(heard+" "+partial).replace(/\s+/g," ").trim();};
- r.onerror=e=>{if(rec!==r)return;failed=true;
-  if(e.error==="not-allowed"||e.error==="service-not-allowed"){mic.style.display="none";$("capText").textContent="Geen microfoon? Geen probleem: typ je vraag hieronder.";}
-  else if(e.error==="no-speech")$("capText").textContent="Ik hoorde niets. Tik op de microfoon en probeer het nog eens, of typ je vraag.";
-  else if(e.error!=="aborted")$("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";};
- // de browser stopt ook zelf (stilte, tweede tik, fout): dan versturen, behalve na een fout
- r.onend=()=>{if(rec!==r)return;rec=null;if(!listening)return;micUI(false);if(failed&&!(heard+partial).trim()){heard="";partial="";$("inp").value="";}else sendHeard();};
- try{r.start();}catch(e){rec=null;$("capText").textContent="De microfoon startte niet. Probeer het nog eens of typ je vraag.";return;}
- micUI(true);$("capText").textContent="Ik luister…";};
+  partial=tmp;inp.value=(heard+" "+partial).replace(/\s+/g," ").trim();};
+ r.onerror=e=>{if(rec!==r)return;failed=true;const c=e.error;
+  if(c==="not-allowed"||c==="service-not-allowed")micError(c,MIC_MSG.toestemming);
+  else if(c==="audio-capture")micError(c,MIC_MSG.geenmic);
+  else if(c==="network")micError(c,MIC_MSG.verbinding);
+  else if(c==="no-speech")micError(c,MIC_MSG.niets);
+  else if(c!=="aborted")micError(c,MIC_MSG.anders);};
+ // de browser stopt ook zelf (stilte, tweede tik, fout): dan versturen, behalve na een fout of Esc
+ r.onend=()=>{if(rec!==r)return;rec=null;if(micState!=="luistert")return;micUI("rust");if(micCancel||(failed&&!(heard+partial).trim())){heard="";partial="";inp.value="";}else sendHeard();};
+ try{r.start();}catch(e){rec=null;micError((e&&e.name)||"sr-start",MIC_MSG.anders);return;}
+ micUI("luistert");$("capText").textContent="Ik luister… tik op de microfoon om te versturen.";}
+function cancelMic(){micCancel=true;if(recorder&&recorder.state==="recording")recorder.stop();if(rec){try{rec.abort();}catch(e){}}
+ heard="";partial="";inp.value="";micUI("rust");$("capText").textContent="Oké, ik luister niet meer.";}
+mic.onclick=()=>{if(micState==="verwerkt")return;
+ if(micState==="luistert"){if(recorder){if(recorder.state==="recording")recorder.stop();}else if(rec){try{rec.stop();}catch(e){micUI("rust");sendHeard();}}return;}
+ stopSpeaking();
+ if(useWhisper&&CAN_REC)startWhisper();else if(SR)startBrowserSR();};
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
-loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=SR?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";loadClips();})
+loadModel().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";loadClips();})
  .catch(e=>{console.error(e);$("goLabel").textContent="Laden mislukt";$("loadNote").textContent="Het 3D-model kon niet geladen worden. Ververs de pagina om het opnieuw te proberen.";});
