@@ -191,7 +191,11 @@ if("speechSynthesis"in window){loadBrowserVoices();speechSynthesis.onvoiceschang
 const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").replace(/[*_#`]/g,"").replace(/\s+/g," ").trim();
 function startTL(text,isTts){if(opStart){const f=opStart;opStart=null;f();}wachtStem=false;TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
 function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus("Klaar",false);}
-function speakBrowser(text,my,done,taal){
+// Uitspraak voor de browserstem (Nederlands): ’t Zoet klonk als "tee zoet". Alleen wat de stem hoort verandert;
+// de tekst op het scherm blijft "’t Zoet". STEK wordt "Stek" (het woord, geen letters). De Azure-stem regelt dit in server/tts.js.
+const SPREEK_TZOET="Tsoet";
+const spreekBrowser=(t,taal)=>!taal||taal.startsWith("nl")?t.replace(/['’‘`´]\s?t\s+zoet\b/gi,SPREEK_TZOET).replace(/\bSTEK\b/g,"Stek"):t;
+function speakBrowser(text,my,done,taal){text=spreekBrowser(text,taal);
  if(!("speechSynthesis"in window)){startTL(text,false);setTimeout(()=>{if(my===tok){stopTalk();done&&done();}},TL.total+300);return;}
  try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}if(!bVoices.length)loadBrowserVoices();
  const cv=curVoice(),u=new SpeechSynthesisUtterance(text);let v=cv&&cv.type==="b"?cv.v:bVoices[0];
@@ -426,6 +430,14 @@ mic.onclick=()=>{if(micState==="verwerkt")return;
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
+// Parallax: de achtergrond schuift een paar pixels mee met de muis (alleen met een muis; uit bij prefers-reduced-motion).
+// Zet --px en --py (-1..1) op #stage; de CSS van .bg rekent dat om naar een kleine verschuiving.
+{const st=$("stage"),fijn=matchMedia("(pointer:fine)"),rustig=matchMedia("(prefers-reduced-motion:reduce)");let tx=0,ty=0,x=0,y=0,loopt=false,vorige=0;
+ const zet=()=>{st.style.setProperty("--px",x.toFixed(3));st.style.setProperty("--py",y.toFixed(3));};
+ const stap=t=>{const k=1-Math.exp(-Math.min(100,t-(vorige||t))/140);vorige=t;x+=(tx-x)*k;y+=(ty-y)*k;zet();if(Math.abs(tx-x)+Math.abs(ty-y)>.002)requestAnimationFrame(stap);else{loopt=false;vorige=0;}};
+ addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"||!fijn.matches||rustig.matches)return;tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;
+  if(!loopt){loopt=true;requestAnimationFrame(stap);}},{passive:true});
+ rustig.addEventListener("change",()=>{if(rustig.matches){tx=ty=x=y=0;zet();}});}
 // Serverfuncties opwarmen zodra de pagina laadt (een lichte GET, zonder externe API), zodat de eerste vraag niet extra traag is
 for(const p of["chat","tts","stt"])fetch("/api/"+p,{cache:"no-store"}).catch(()=>{});
 loadAll().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";

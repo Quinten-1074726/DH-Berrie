@@ -15,11 +15,15 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffb44a;outline-offse
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 /* decor */
 #stage{position:fixed;inset:0}
-.bg{position:absolute;inset:0;background-size:cover;background-position:center bottom;opacity:0;transition:opacity 1.2s ease}
-.bg.on{opacity:1}#bg0{filter:sepia(.7) contrast(1.05)}
-#veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 60% at 50% 55%,transparent 40%,rgba(30,8,14,.35) 100%),linear-gradient(to top,rgba(30,8,14,.45),transparent 30%)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bg{filter:brightness(.6) saturate(.85)}:root:not([data-theme=light]) #bg0{filter:sepia(.7) brightness(.6)}}
-:root[data-theme=dark] .bg{filter:brightness(.6) saturate(.85)}:root[data-theme=dark] #bg0{filter:sepia(.7) brightness(.6)}
+/* Achtergronden: illustraties (public/backgrounds), zachte crossfade, lichte vervaging en vignet voor leesbaarheid.
+   --px/--py (-1..1) komen van het parallax-effect op de muis in main.js; zonder muis of bij minder beweging blijven ze 0. */
+.bg{position:absolute;inset:-24px;background-size:cover;background-position:center 62%;opacity:0;transition:opacity 1.2s ease;
+ filter:blur(2.5px) saturate(.92) brightness(.92);transform:translate3d(calc(var(--px,0) * -14px),calc(var(--py,0) * -9px),0) scale(1.03);will-change:transform,opacity}
+.bg.on{opacity:1}
+#bg0{background-image:url(/backgrounds/verleden.webp)}#bg1{background-image:url(/backgrounds/heden.webp)}#bg2{background-image:url(/backgrounds/toekomst.webp)}
+#veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 65% at 50% 50%,transparent 35%,rgba(30,8,14,.42) 100%),linear-gradient(to top,rgba(30,8,14,.5),transparent 34%),linear-gradient(to bottom,rgba(30,8,14,.28),transparent 18%)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .bg{filter:blur(2.5px) brightness(.6) saturate(.85)}}
+:root[data-theme=dark] .bg{filter:blur(2.5px) brightness(.6) saturate(.85)}
 canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* startscherm */
 #intro{position:fixed;z-index:5;left:max(4vw,16px);top:calc(var(--sa-t) + max(5vh,20px));bottom:calc(var(--sa-b) + max(5vh,20px));width:min(480px,calc(100% - 32px));
@@ -58,7 +62,7 @@ canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block}
 #dock{position:fixed;z-index:4;left:50%;bottom:calc(var(--sa-b) + 14px);transform:translate(-50%,12px);width:min(680px,calc(100% - 24px));display:grid;gap:10px;opacity:0;transition:.5s;pointer-events:none}
 #dock.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #caption{padding:14px 18px 16px}
-.who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--red);margin-bottom:4px}
+.who{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:light-dark(var(--red-d),#ff8a96);margin-bottom:4px}
 #status{margin-left:auto;font-weight:600;color:var(--mute)}
 #ctl{display:flex;gap:6px}#ctl button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;border:1px solid color-mix(in srgb,var(--ink) 18%,transparent);background:transparent;color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}#ctl button[hidden]{display:none}#ctl button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}#ctl svg{width:12px;height:12px}#stopBtn{color:var(--red)!important;border-color:color-mix(in srgb,var(--red) 40%,transparent)!important}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}

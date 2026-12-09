@@ -28,6 +28,31 @@ function teVaak(ip) {
 
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
+// Uitspraak: alleen in de SSML, de tekst op het scherm blijft gelijk.
+// Elke regel: een patroon en hoe de stem het moet zeggen.
+const T_ZOET = /['’‘`´]\s?t\s+zoet\b/gi; // ’t Zoet, elke apostrof en hoofdletter: de stem zei "tee zoet"
+const UITSPRAAK_NL = [ // Nederlandse stemmen
+  [T_ZOET, w => `<sub alias="tzoet">${w}</sub>`],
+  // STEK (tijdelijke plek op het Haveneiland): als het woord "stek", niet als letters
+  [/\bSTEK\b/g, w => `<sub alias="Stek">${w}</sub>`],
+  // Urban District: Engels uitspreken
+  [/\burban\s+district\b/gi, w => `<lang xml:lang="en-US">${w}</lang>`],
+];
+const UITSPRAAK_ANDERS = [ // Engelse, Duitse en Franse stemmen: alleen ’t Zoet, met de klanken [tsut]
+  [T_ZOET, w => `<phoneme alphabet="ipa" ph="tsut">${w}</phoneme>`],
+];
+function pasToe(text, regels) {
+  const alles = new RegExp(regels.map(([re]) => `(${re.source})`).join('|'), 'gi');
+  let out = '', i = 0;
+  for (const m of text.matchAll(alles)) {
+    const regel = regels.find(([re]) => { re.lastIndex = 0; return re.test(m[0]); });
+    out += xml(text.slice(i, m.index)) + (regel ? regel[1](xml(m[0])) : xml(m[0]));
+    i = m.index + m[0].length;
+  }
+  return out + xml(text.slice(i));
+}
+export const ssmlTekst = (text, nl) => pasToe(text, nl ? UITSPRAAK_NL : UITSPRAAK_ANDERS);
+
 // Geeft { status, body } (JSON bij een fout) of { status: 200, audio: Buffer } terug.
 export async function handleTts(input, ip, env) {
   const text = typeof input?.text === 'string' ? input.text.trim() : '';
@@ -45,7 +70,7 @@ export async function handleTts(input, ip, env) {
   const nlStem = gekozen || (Object.hasOwn(NL_STEMMEN, env.AZURE_VOICE || '') ? env.AZURE_VOICE : 'nl-NL-FennaNeural');
   const stem = ANDERE_TALEN[taal]?.[NL_STEMMEN[nlStem]] || nlStem;
   const lang = stem.slice(0, 5); // bijv. "nl-NL" uit "nl-NL-FennaNeural"
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${xml(stem)}">${xml(text)}</voice></speak>`;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${xml(stem)}">${ssmlTekst(text, lang === 'nl-NL')}</voice></speak>`;
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
