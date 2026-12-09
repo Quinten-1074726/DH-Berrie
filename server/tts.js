@@ -28,19 +28,23 @@ function teVaak(ip) {
 
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
-// Uitspraak: alleen in de SSML, de tekst op het scherm blijft gelijk.
-// ’t Zoet (elke apostrof, elke hoofdletter) sprak de stem uit als "tee zoet".
-// UITSPRAAK kiest hoe: 'ipa' = <phoneme> met de klanken [tsut] (werkt in elke taal),
-// 'sub' = <sub alias="tzoet"> (alleen bij een Nederlandse stem; andere talen houden de tekst).
-export const UITSPRAAK = 'ipa';
-const T_ZOET = /['’‘`´]\s?t\s+zoet\b/gi;
-export function ssmlTekst(text, nl, variant = UITSPRAAK) {
+// Uitspraak: alleen in de SSML, de tekst op het scherm blijft gelijk. Alleen bij een Nederlandse stem;
+// andere talen krijgen de tekst zoals hij is. Elke regel: een patroon en hoe de stem het moet zeggen.
+const UITSPRAAK = [
+  // ’t Zoet (elke apostrof, elke hoofdletter): de stem zei "tee zoet"
+  [/['’‘`´]\s?t\s+zoet\b/gi, w => `<sub alias="tzoet">${w}</sub>`],
+  // STEK (tijdelijke plek op het Haveneiland): als het woord "stek", niet als letters
+  [/\bSTEK\b/g, w => `<sub alias="Stek">${w}</sub>`],
+  // Urban District: Engels uitspreken
+  [/\burban\s+district\b/gi, w => `<lang xml:lang="en-US">${w}</lang>`],
+];
+const ALLES = new RegExp(UITSPRAAK.map(([re]) => `(${re.source})`).join('|'), 'gi');
+export function ssmlTekst(text, nl) {
+  if (!nl) return xml(text);
   let out = '', i = 0;
-  for (const m of text.matchAll(T_ZOET)) {
-    const woord = xml(m[0]);
-    out += xml(text.slice(i, m.index));
-    out += variant === 'ipa' ? `<phoneme alphabet="ipa" ph="tsut">${woord}</phoneme>`
-      : variant === 'sub' && nl ? `<sub alias="tzoet">${woord}</sub>` : woord;
+  for (const m of text.matchAll(ALLES)) {
+    const regel = UITSPRAAK.find(([re]) => { re.lastIndex = 0; return re.test(m[0]); });
+    out += xml(text.slice(i, m.index)) + (regel ? regel[1](xml(m[0])) : xml(m[0]));
     i = m.index + m[0].length;
   }
   return out + xml(text.slice(i));

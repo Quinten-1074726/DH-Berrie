@@ -156,3 +156,12 @@ _(Hier noteren wat onderweg besloten wordt, met datum.)_
   - *Azure:* `server/tts.js` vervangt ’t Zoet (elke apostrof, elke hoofdletter, niet "Zoetwater") in de SSML. Standaard `<phoneme alphabet="ipa" ph="tsut">`; de andere variant is `<sub alias="tzoet">` (alleen bij Nederlandse stemmen). Wisselen met de constante `UITSPRAAK` (`'ipa'` of `'sub'`). Getest met Whisper: zonder aanpassing "Theezoet", met beide varianten "Tsoet" bij Fenna en Maarten; de Engelse stem zegt met `ipa` "Tsut" in plaats van "TZOET".
   - *Browserstem:* in `speakBrowser()` wordt ’t Zoet in de gesproken tekst "Tsoet" (constante `SPREEK_TZOET`), alleen bij Nederlands.
   - *Testpagina:* `public/uitspraak-test/` (staat in `.gitignore`, alleen lokaal, weg na de keuze) met beide Azure-varianten, de browserstem-varianten en zes zinnen met andere lastige woorden uit de kennisbank.
+- **Uitspraak gekozen** (2026-12-09, vervangt de standaard uit "Uitspraak ’t Zoet"): Quinten koos variant A, `<sub alias="tzoet">`. `server/tts.js` heeft nu een lijst `UITSPRAAK` met regels, alleen toegepast bij een Nederlandse stem (andere talen krijgen de tekst zoals hij is):
+  - ’t Zoet (elke apostrof en hoofdletter) → `<sub alias="tzoet">`;
+  - STEK → `<sub alias="Stek">` (het woord, geen letters; hoofdlettergevoelig, dus "een stek" blijft gelijk);
+  - Urban District → `<lang xml:lang="en-US">` (Engels). Azure accepteert dit bij Fenna, Maarten en Colette (200), maar ondersteunt `<lang>` officieel alleen bij meertalige stemmen; of het hoorbaar verschil maakt, moet op het gehoor beoordeeld worden.
+  - Wittouck, AM, CSM, SDK, bedragen en m² blijven zoals ze zijn.
+  - De browserstem zegt bij Nederlands "Tsoet" en "Stek". Urban District kan daar niet in het Engels, want de browser kent geen SSML.
+  - Bekend: in een Engels antwoord zegt de Engelse stem "TZOET", omdat variant A alleen bij Nederlandse stemmen werkt.
+  - De testpagina `public/uitspraak-test/` is weg (en uit `.gitignore`).
+- **Label "Berrie" ook in licht** (2026-12-09): in de lichte modus is het label nu `var(--red-d)` (`#a91d2e`): slechtste geval 5,2:1, op de gewone lichte kaart 7,2:1. Donker blijft `#ff8a96` (4,75:1).

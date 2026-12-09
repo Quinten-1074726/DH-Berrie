@@ -192,9 +192,9 @@ const clean=t=>t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,"").
 function startTL(text,isTts){if(opStart){const f=opStart;opStart=null;f();}wachtStem=false;TL=buildTL(text);TL.tts=isTts;ti=0;spd=1;tlStart=performance.now();talking=true;updateBase();setStatus("Praat",true);}
 function stopTalk(){paused=false;talking=false;TL=null;updateBase();setStatus("Klaar",false);}
 // Uitspraak voor de browserstem (Nederlands): ’t Zoet klonk als "tee zoet". Alleen wat de stem hoort verandert;
-// de tekst op het scherm blijft "’t Zoet". De Azure-stem regelt dit in server/tts.js.
+// de tekst op het scherm blijft "’t Zoet". STEK wordt "Stek" (het woord, geen letters). De Azure-stem regelt dit in server/tts.js.
 const SPREEK_TZOET="Tsoet";
-const spreekBrowser=(t,taal)=>!taal||taal.startsWith("nl")?t.replace(/['’‘`´]\s?t\s+zoet\b/gi,SPREEK_TZOET):t;
+const spreekBrowser=(t,taal)=>!taal||taal.startsWith("nl")?t.replace(/['’‘`´]\s?t\s+zoet\b/gi,SPREEK_TZOET).replace(/\bSTEK\b/g,"Stek"):t;
 function speakBrowser(text,my,done,taal){text=spreekBrowser(text,taal);
  if(!("speechSynthesis"in window)){startTL(text,false);setTimeout(()=>{if(my===tok){stopTalk();done&&done();}},TL.total+300);return;}
  try{speechSynthesis.cancel();speechSynthesis.resume();}catch(e){}if(!bVoices.length)loadBrowserVoices();
