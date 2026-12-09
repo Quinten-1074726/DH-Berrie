@@ -155,3 +155,6 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Ruwe beelden (de geconverteerde staan in public/backgrounds)
+media-inbox/

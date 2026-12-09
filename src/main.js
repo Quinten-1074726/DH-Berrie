@@ -426,6 +426,14 @@ mic.onclick=()=>{if(micState==="verwerkt")return;
 // starten
 $("go").onclick=()=>{if(!ready)return;started=true;$("intro").classList.add("gone");$("top").classList.add("on");$("dock").classList.add("on");
  loadBrowserVoices();addMsg("a",GREETING);perform([{tekst:GREETING,mood:"happy",gebaar:"zwaai"}]);};
+// Parallax: de achtergrond schuift een paar pixels mee met de muis (alleen met een muis; uit bij prefers-reduced-motion).
+// Zet --px en --py (-1..1) op #stage; de CSS van .bg rekent dat om naar een kleine verschuiving.
+{const st=$("stage"),fijn=matchMedia("(pointer:fine)"),rustig=matchMedia("(prefers-reduced-motion:reduce)");let tx=0,ty=0,x=0,y=0,loopt=false,vorige=0;
+ const zet=()=>{st.style.setProperty("--px",x.toFixed(3));st.style.setProperty("--py",y.toFixed(3));};
+ const stap=t=>{const k=1-Math.exp(-Math.min(100,t-(vorige||t))/140);vorige=t;x+=(tx-x)*k;y+=(ty-y)*k;zet();if(Math.abs(tx-x)+Math.abs(ty-y)>.002)requestAnimationFrame(stap);else{loopt=false;vorige=0;}};
+ addEventListener("pointermove",e=>{if(e.pointerType!=="mouse"||!fijn.matches||rustig.matches)return;tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;
+  if(!loopt){loopt=true;requestAnimationFrame(stap);}},{passive:true});
+ rustig.addEventListener("change",()=>{if(rustig.matches){tx=ty=x=y=0;zet();}});}
 // Serverfuncties opwarmen zodra de pagina laadt (een lichte GET, zonder externe API), zodat de eerste vraag niet extra traag is
 for(const p of["chat","tts","stt"])fetch("/api/"+p,{cache:"no-store"}).catch(()=>{});
 loadAll().then(()=>{$("go").disabled=false;$("goLabel").textContent="Start gesprek";$("loadNote").textContent=(CAN_REC||SR)?"Zet je geluid aan. Je kunt praten via de microfoon of typen.":"Zet je geluid aan. Praten werkt niet in deze browser (wel in bijvoorbeeld Chrome, Edge of Safari); typen kan altijd.";
