@@ -28,6 +28,24 @@ function teVaak(ip) {
 
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
+// Uitspraak: alleen in de SSML, de tekst op het scherm blijft gelijk.
+// ’t Zoet (elke apostrof, elke hoofdletter) sprak de stem uit als "tee zoet".
+// UITSPRAAK kiest hoe: 'ipa' = <phoneme> met de klanken [tsut] (werkt in elke taal),
+// 'sub' = <sub alias="tzoet"> (alleen bij een Nederlandse stem; andere talen houden de tekst).
+export const UITSPRAAK = 'ipa';
+const T_ZOET = /['’‘`´]\s?t\s+zoet\b/gi;
+export function ssmlTekst(text, nl, variant = UITSPRAAK) {
+  let out = '', i = 0;
+  for (const m of text.matchAll(T_ZOET)) {
+    const woord = xml(m[0]);
+    out += xml(text.slice(i, m.index));
+    out += variant === 'ipa' ? `<phoneme alphabet="ipa" ph="tsut">${woord}</phoneme>`
+      : variant === 'sub' && nl ? `<sub alias="tzoet">${woord}</sub>` : woord;
+    i = m.index + m[0].length;
+  }
+  return out + xml(text.slice(i));
+}
+
 // Geeft { status, body } (JSON bij een fout) of { status: 200, audio: Buffer } terug.
 export async function handleTts(input, ip, env) {
   const text = typeof input?.text === 'string' ? input.text.trim() : '';
@@ -45,7 +63,7 @@ export async function handleTts(input, ip, env) {
   const nlStem = gekozen || (Object.hasOwn(NL_STEMMEN, env.AZURE_VOICE || '') ? env.AZURE_VOICE : 'nl-NL-FennaNeural');
   const stem = ANDERE_TALEN[taal]?.[NL_STEMMEN[nlStem]] || nlStem;
   const lang = stem.slice(0, 5); // bijv. "nl-NL" uit "nl-NL-FennaNeural"
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${xml(stem)}">${xml(text)}</voice></speak>`;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${lang}"><voice name="${xml(stem)}">${ssmlTekst(text, lang === 'nl-NL')}</voice></speak>`;
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);

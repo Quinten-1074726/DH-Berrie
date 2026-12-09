@@ -158,3 +158,5 @@ vite.config.ts.timestamp-*
 
 # Ruwe beelden (de geconverteerde staan in public/backgrounds)
 media-inbox/
+# Tijdelijke uitspraaktest, alleen lokaal
+public/uitspraak-test/
